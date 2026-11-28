@@ -59,6 +59,14 @@ public:
     return !assets.empty() && assets.find(name) != assets.end();
   }
 
+  // Drop an asset from the registry, which destroys it -- for a mesh, texture
+  // or the like that means its GPU memory is released there and then. Anything
+  // still holding the raylib value it handed out (a Mesh3D drawing that mesh,
+  // say) is left pointing at freed memory, so detach such users first.
+  //
+  // Returns whether there was anything under `name`.
+  bool removeAsset(const std::string &name) { return assets.erase(name) > 0; }
+
   template <typename T> T &getAsset(const std::string &name) {
     auto it = assets.find(name);
     if (it == assets.end()) {

@@ -38,6 +38,14 @@ private:
 
   std::vector<std::shared_ptr<GameObject>> buffer;
 
+  // Nonzero while init/update/draw are walking `buffer`. A child removed from
+  // inside one of those walks (an on_update callback, say) is nulled in place
+  // rather than erased, so the loop's iterators stay valid; `compact` sweeps
+  // the gaps out once the outermost walk is done.
+  int walking = 0;
+  bool holes = false;
+  void compact();
+
   std::function<void(float, Camera3D *, SharedManager)> updateCallback;
   std::function<void(Camera3D *, SharedManager)> drawCallback;
 
@@ -72,6 +80,25 @@ public:
     child->setParent(shared_from_this());
     return *this;
   }
+
+  /**
+   * @brief Detach a child added with `operator<<`, so it is no longer updated
+   * or drawn, and clear its parent link.
+   *
+   * The camera's reference is dropped, so the child is destroyed once nothing
+   * else holds it. That is what makes it possible to stream geometry in and
+   * out: without this a node, once added, lives until the camera does.
+   *
+   * Safe to call from inside the camera's own update or draw (a child's
+   * callback, for instance): the slot is emptied immediately and the list is
+   * compacted after the walk.
+   *
+   * @return Whether `child` was a child of this camera.
+   */
+  bool remove(const std::shared_ptr<GameObject> &child);
+
+  /// @brief How many children the camera holds.
+  size_t childCount() const;
 
   /// @brief Initialize all child GameObjects.
   void init(SharedManager) override;
