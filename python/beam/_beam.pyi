@@ -120,6 +120,13 @@ class Image:
     def height(self) -> int:
         """Return the height, in pixels."""
         ...
+    def pixels(self) -> bytes:
+        """Return the pixels as RGBA, four bytes each, row by row from the top."""
+        ...
+    def export(self, path: str) -> bool:
+        """Write the image to a file (PNG and the other formats raylib exports
+        by extension). Returns whether it was written."""
+        ...
 
 class Texture:
     """A GPU-resident texture loaded via `load_texture`/`load_texture_from_image` or a
@@ -234,6 +241,62 @@ def gen_mesh_plane(
 ) -> Mesh:
     """Generate a subdivided flat plane mesh."""
     ...
+class Shader:
+    """A compiled GLSL program, for `Mesh3D.set_shader`.
+
+    Uniform values live on the program, so setting one affects every mesh
+    drawn with it from the next draw on.
+    """
+    @property
+    def id(self) -> int:
+        """The GL program id."""
+        ...
+    def is_valid(self) -> bool:
+        """Whether it compiled. raylib substitutes its default shader on failure
+        (logging why), and that reports False here."""
+        ...
+    def get_location(self, name: str) -> int:
+        """Return a uniform's location, or -1 if the program has no such uniform."""
+        ...
+    def set_float(self, loc: int, value: float) -> None:
+        """Set a `float` uniform."""
+        ...
+    def set_int(self, loc: int, value: int) -> None:
+        """Set an `int` uniform."""
+        ...
+    def set_vec2(self, loc: int, x: float, y: float) -> None:
+        """Set a `vec2` uniform."""
+        ...
+    def set_vec3(self, loc: int, x: float, y: float, z: float) -> None:
+        """Set a `vec3` uniform."""
+        ...
+    def set_vec4(self, loc: int, x: float, y: float, z: float, w: float) -> None:
+        """Set a `vec4` uniform."""
+        ...
+
+def load_image_from_screen() -> Image:
+    """Read back what has been drawn so far this frame, from the GPU.
+
+    Call it from a draw callback (`Mesh3D.on_draw`, say): by the time a scene's
+    update runs, the last frame has been presented. Reads the GL framebuffer
+    directly, so it works where the desktop does not allow screenshots.
+    """
+    ...
+
+def load_shader(
+    vertex_path: str | None = None, fragment_path: str | None = None
+) -> Shader:
+    """Compile a shader from GLSL files. Either may be None for raylib's default
+    stage. raylib binds its usual attribute and uniform names (`vertexPosition`,
+    `vertexNormal`, `vertexColor`, `mvp`, `matModel`, `colDiffuse`, ...) on load."""
+    ...
+
+def load_shader_from_memory(
+    vertex_code: str | None = None, fragment_code: str | None = None
+) -> Shader:
+    """Compile a shader from GLSL source strings. See `load_shader`."""
+    ...
+
 def upload_mesh(
     vertices: Buffer,
     indices: Buffer | None = None,
@@ -2745,6 +2808,13 @@ class Mesh3D(Object3D):
         This is what makes editable geometry possible -- a voxel chunk that is
         dug into has to be remeshed.
         """
+        ...
+    def set_shader(self, shader: Shader) -> None:
+        """Draw this object with `shader`. Only this object: the cached material
+        it shares with others keeps the default. The node keeps `shader` alive."""
+        ...
+    def reset_shader(self) -> None:
+        """Go back to raylib's default shader."""
         ...
     def set_wireframe(self, wireframe: bool) -> None:
         """Set the wireframe."""

@@ -83,6 +83,19 @@ public:
 
   /// @brief Enable/disable wireframe rendering.
   void setWireframe(bool wireframe);
+
+  /**
+   * @brief Draw with `shader` instead of raylib's default one.
+   *
+   * Set on this object's own copy of the material, never on the cached
+   * material other objects share -- so one node can be drawn differently from
+   * the next, and tearing the cache down never unloads a shader it did not
+   * load. The caller keeps the shader alive for as long as anything draws with
+   * it; the Python binding does that by tying the shader to the node.
+   *
+   * Pass the default shader (`rlGetShaderDefault()`) to go back.
+   */
+  void setShader(Shader shader);
   /// @brief Whether wireframe rendering is enabled.
   bool isWireframe() const;
 
