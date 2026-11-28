@@ -285,6 +285,13 @@ class Manager:
     def has_asset(self, name: str) -> bool:
         """Return whether an asset named `name` exists in the cache."""
         ...
+    def remove_asset(self, name: str) -> bool:
+        """Drop the asset named `name` from the cache, releasing it.
+
+        For a mesh this frees its GPU buffers immediately, so anything still
+        drawing it must be detached first. Returns whether `name` existed.
+        """
+        ...
     @overload
     def set_asset(self, name: str, value: Image) -> None:
         """Store `value` (a Image) under `name` in the asset cache."""
@@ -2864,6 +2871,17 @@ class Camera3D(GameObject):
         ...
     def __lshift__(self, child: GameObject) -> Camera3D:
         """Operator alias for `add`; append `child` and return self for chaining."""
+        ...
+    def remove(self, child: GameObject) -> bool:
+        """Detach `child` so it is no longer updated or drawn.
+
+        Clears its parent link and drops the camera's reference. Safe to call
+        from inside the camera's own update or draw. Returns whether `child`
+        was a child of this camera.
+        """
+        ...
+    def child_count(self) -> int:
+        """Return how many children the camera holds."""
         ...
     def set_position(self, position: Vector3) -> None:
         """Set the position."""

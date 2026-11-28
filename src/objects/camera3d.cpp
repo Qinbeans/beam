@@ -1,5 +1,7 @@
 #include "beam/objects/camera3d.h"
 
+#include <algorithm>
+
 namespace beam {
 
 Camera3D::Camera3D(const std::string &name, Vector3 position, Vector3 target,
@@ -8,9 +10,41 @@ Camera3D::Camera3D(const std::string &name, Vector3 position, Vector3 target,
       mode(mode) {}
 
 void Camera3D::init(SharedManager manager) {
+  ++walking;
   for (auto &child : buffer) {
-    child->init(manager);
+    if (child)
+      child->init(manager);
   }
+  --walking;
+  compact();
+}
+
+bool Camera3D::remove(const std::shared_ptr<GameObject> &child) {
+  auto it = std::find(buffer.begin(), buffer.end(), child);
+  if (!child || it == buffer.end())
+    return false;
+
+  child->setParent(nullptr);
+  if (walking > 0) {
+    it->reset();
+    holes = true;
+  } else {
+    buffer.erase(it);
+  }
+  return true;
+}
+
+size_t Camera3D::childCount() const {
+  return static_cast<size_t>(
+      std::count_if(buffer.begin(), buffer.end(),
+                    [](const std::shared_ptr<GameObject> &c) { return c != nullptr; }));
+}
+
+void Camera3D::compact() {
+  if (walking > 0 || !holes)
+    return;
+  buffer.erase(std::remove(buffer.begin(), buffer.end(), nullptr), buffer.end());
+  holes = false;
 }
 
 void Camera3D::update(float delta, SharedManager manager) {
@@ -22,9 +56,13 @@ void Camera3D::update(float delta, SharedManager manager) {
     UpdateCamera(&camera, mode);
   }
 
+  ++walking;
   for (auto &child : buffer) {
-    child->update(delta, manager);
+    if (child)
+      child->update(delta, manager);
   }
+  --walking;
+  compact();
 
   if (updateCallback) {
     updateCallback(delta, this, manager);
@@ -37,9 +75,13 @@ void Camera3D::draw(SharedManager manager) {
     return;
 
   BeginMode3D(camera);
+  ++walking;
   for (auto &child : buffer) {
-    child->draw(manager);
+    if (child)
+      child->draw(manager);
   }
+  --walking;
+  compact();
   EndMode3D();
 
   if (drawCallback) {

@@ -567,6 +567,7 @@ NB_MODULE(_beam, m) {
 
   nb::class_<Manager>(m, "Manager")
       .def("has_asset", &Manager::hasAsset, nb::arg("name"))
+      .def("remove_asset", &Manager::removeAsset, nb::arg("name"))
       .def(
           "set_asset",
           [](Manager &self, const std::string &name, ImageHandle &image) {
@@ -1738,6 +1739,13 @@ NB_MODULE(_beam, m) {
             return self;
           },
           nb::arg("child"))
+      .def(
+          "remove",
+          [](beam::Camera3D &self, std::shared_ptr<GameObject> child) {
+            return self.remove(child);
+          },
+          nb::arg("child"))
+      .def("child_count", &beam::Camera3D::childCount)
       .def("set_position", &beam::Camera3D::setPosition, nb::arg("position"))
       .def("set_target", &beam::Camera3D::setTarget, nb::arg("target"))
       .def("set_up", &beam::Camera3D::setUp, nb::arg("up"))
