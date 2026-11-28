@@ -73,6 +73,10 @@
 #include "beam/objects/window_box.h"
 #include "beam/scene/scene.h"
 #include "beam/scene/scene_manager.h"
+
+// After raylib.h (via the beam headers), which defines RL_MATRIX_TYPE so rlgl
+// does not declare a second Matrix. Needed for the default shader's id.
+#include "rlgl.h"
 #include "raygui.h"
 
 namespace nb = nanobind;
@@ -173,6 +177,7 @@ using FontHandle = AssetHandle<Font, UnloadFont>;
 using SoundHandle = AssetHandle<Sound, UnloadSound>;
 using MusicHandle = AssetHandle<Music, UnloadMusicStream>;
 using MeshHandle = AssetHandle<Mesh, UnloadMesh>;
+using ShaderHandle = AssetHandle<Shader, UnloadShader>;
 using MaterialHandle = AssetHandle<Material, UnloadMaterial>;
 using ModelHandle = AssetHandle<Model, UnloadModel>;
 
@@ -354,6 +359,24 @@ NB_MODULE(_beam, m) {
   nb::class_<ImageHandle>(m, "Image")
       .def_prop_ro("width", [](const ImageHandle &h) { return h.data.width; })
       .def_prop_ro("height", [](const ImageHandle &h) { return h.data.height; })
+      .def(
+          "pixels",
+          [](const ImageHandle &h) {
+            // A converted copy, so the caller always gets RGBA8 whatever the
+            // image was stored as, and the image itself is left alone.
+            Image copy = ImageCopy(h.data);
+            ImageFormat(&copy, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+            const size_t size = static_cast<size_t>(copy.width) * copy.height * 4;
+            nb::bytes out(static_cast<const char *>(copy.data), size);
+            UnloadImage(copy);
+            return out;
+          })
+      .def(
+          "export",
+          [](const ImageHandle &h, const std::string &path) {
+            return ExportImage(h.data, path.c_str());
+          },
+          nb::arg("path"))
       .def("__repr__", [](const ImageHandle &h) {
         return "Image(width=" + std::to_string(h.data.width) +
                ", height=" + std::to_string(h.data.height) + ")";
@@ -395,6 +418,85 @@ NB_MODULE(_beam, m) {
         return "Mesh(vertex_count=" + std::to_string(h.data.vertexCount) +
                ", triangle_count=" + std::to_string(h.data.triangleCount) + ")";
       });
+
+  // A compiled GLSL program. Uniform values are state on the program itself,
+  // not on whatever draws with it: set one and every mesh using the shader
+  // sees it on its next draw, which is what makes a sun that moves cost one
+  // call a frame instead of a rebuild of everything it shines on.
+  nb::class_<ShaderHandle>(m, "Shader")
+      .def_prop_ro("id", [](const ShaderHandle &h) { return h.data.id; })
+      .def(
+          "is_valid",
+          [](const ShaderHandle &h) {
+            // raylib hands back the default shader when compilation fails,
+            // having logged why; that is a shader in name only.
+            return IsShaderValid(h.data) && h.data.id != rlGetShaderIdDefault();
+          })
+      .def(
+          "get_location",
+          [](const ShaderHandle &h, const std::string &name) {
+            return GetShaderLocation(h.data, name.c_str());
+          },
+          nb::arg("name"))
+      .def(
+          "set_float",
+          [](ShaderHandle &h, int loc, float value) {
+            SetShaderValue(h.data, loc, &value, SHADER_UNIFORM_FLOAT);
+          },
+          nb::arg("loc"), nb::arg("value"))
+      .def(
+          "set_int",
+          [](ShaderHandle &h, int loc, int value) {
+            SetShaderValue(h.data, loc, &value, SHADER_UNIFORM_INT);
+          },
+          nb::arg("loc"), nb::arg("value"))
+      .def(
+          "set_vec2",
+          [](ShaderHandle &h, int loc, float x, float y) {
+            float v[2] = {x, y};
+            SetShaderValue(h.data, loc, v, SHADER_UNIFORM_VEC2);
+          },
+          nb::arg("loc"), nb::arg("x"), nb::arg("y"))
+      .def(
+          "set_vec3",
+          [](ShaderHandle &h, int loc, float x, float y, float z) {
+            float v[3] = {x, y, z};
+            SetShaderValue(h.data, loc, v, SHADER_UNIFORM_VEC3);
+          },
+          nb::arg("loc"), nb::arg("x"), nb::arg("y"), nb::arg("z"))
+      .def(
+          "set_vec4",
+          [](ShaderHandle &h, int loc, float x, float y, float z, float w) {
+            float v[4] = {x, y, z, w};
+            SetShaderValue(h.data, loc, v, SHADER_UNIFORM_VEC4);
+          },
+          nb::arg("loc"), nb::arg("x"), nb::arg("y"), nb::arg("z"), nb::arg("w"))
+      .def("__repr__", [](const ShaderHandle &h) {
+        return "Shader(id=" + std::to_string(h.data.id) + ")";
+      });
+
+  // What has been drawn so far this frame, read back off the GPU. Call it from
+  // a draw callback: by the time a scene's update runs the last frame has been
+  // presented and the buffer it was drawn into is gone. It reads the GL
+  // framebuffer directly, so it works where the desktop forbids screenshots.
+  m.def("load_image_from_screen", []() { return ImageHandle(LoadImageFromScreen()); });
+
+  m.def(
+      "load_shader",
+      [](std::optional<std::string> vertex, std::optional<std::string> fragment) {
+        return ShaderHandle(LoadShader(vertex ? vertex->c_str() : nullptr,
+                                       fragment ? fragment->c_str() : nullptr));
+      },
+      nb::arg("vertex_path").none() = nb::none(),
+      nb::arg("fragment_path").none() = nb::none());
+  m.def(
+      "load_shader_from_memory",
+      [](std::optional<std::string> vertex, std::optional<std::string> fragment) {
+        return ShaderHandle(LoadShaderFromMemory(vertex ? vertex->c_str() : nullptr,
+                                                 fragment ? fragment->c_str() : nullptr));
+      },
+      nb::arg("vertex_code").none() = nb::none(),
+      nb::arg("fragment_code").none() = nb::none());
 
   nb::class_<MaterialHandle>(m, "Material")
       .def("__repr__", [](const MaterialHandle &) { return "Material()"; });
@@ -1675,6 +1777,17 @@ NB_MODULE(_beam, m) {
             mesh.disown();
           },
           nb::arg("manager"), nb::arg("cache_key"), nb::arg("mesh"))
+      .def(
+          "set_shader",
+          [](Mesh3D &self, ShaderHandle &shader) { self.setShader(shader.data); },
+          // The node draws with the program for as long as it lives, so it
+          // keeps the Python handle -- and with it the program -- alive.
+          nb::keep_alive<1, 2>(), nb::arg("shader"))
+      .def(
+          "reset_shader",
+          [](Mesh3D &self) {
+            self.setShader(Shader{rlGetShaderIdDefault(), rlGetShaderLocsDefault()});
+          })
       .def("set_wireframe", &Mesh3D::setWireframe, nb::arg("wireframe"))
       .def("is_wireframe", &Mesh3D::isWireframe)
       .def("on_update", &Mesh3D::onUpdate, nb::arg("callback"))

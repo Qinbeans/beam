@@ -101,6 +101,8 @@ void Mesh3D::setMesh(SharedManager manager, const std::string &cacheKey,
 
 void Mesh3D::setWireframe(bool wireframe) { this->wireframe = wireframe; }
 
+void Mesh3D::setShader(Shader shader) { material.shader = shader; }
+
 bool Mesh3D::isWireframe() const { return wireframe; }
 
 BoundingBox Mesh3D::getBoundingBox() const {

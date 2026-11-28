@@ -45,6 +45,7 @@ from ._beam import (
     Matrix,
     Mesh,
     Mesh3D,
+    Shader,
     MessageBox,
     Model,
     Model3D,
@@ -100,6 +101,9 @@ from ._beam import (
     log_info,
     log_warning,
     measure_text_ex,
+    load_image_from_screen,
+    load_shader,
+    load_shader_from_memory,
     upload_mesh,
 )
 
@@ -143,6 +147,7 @@ __all__ = [
     "Matrix",
     "Mesh",
     "Mesh3D",
+    "Shader",
     "MessageBox",
     "Model",
     "Model3D",
@@ -198,5 +203,8 @@ __all__ = [
     "log_info",
     "log_warning",
     "measure_text_ex",
+    "load_image_from_screen",
+    "load_shader",
+    "load_shader_from_memory",
     "upload_mesh",
 ]
