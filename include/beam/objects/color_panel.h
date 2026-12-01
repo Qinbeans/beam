@@ -15,6 +15,13 @@ protected:
   std::function<void(ColorPanel *, SharedManager)> changeCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    changeCallback = nullptr;
+  }
+
   ColorPanel(Vector2 position, Vector2 size, Color color = RED)
       : color(color), position(position), size(size) {}
 

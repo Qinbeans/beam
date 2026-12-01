@@ -20,6 +20,14 @@ private:
   std::function<void(Input *, SharedManager)> blurCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    Button::release();
+    focusCallback = nullptr;
+    blurCallback = nullptr;
+  }
+
   /**
    * @brief Construct a new Input object
    */

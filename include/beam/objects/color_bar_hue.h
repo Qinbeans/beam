@@ -15,6 +15,13 @@ protected:
   std::function<void(ColorBarHue *, SharedManager)> changeCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    changeCallback = nullptr;
+  }
+
   ColorBarHue(Vector2 position, Vector2 size, float hue = 0.0f)
       : hue(hue), position(position), size(size) {}
 

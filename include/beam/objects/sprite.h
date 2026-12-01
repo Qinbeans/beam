@@ -20,6 +20,14 @@ private:
   std::function<void(Sprite *, SharedManager)> drawCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    updateCallback = nullptr;
+    drawCallback = nullptr;
+  }
+
   Sprite(SharedManager manager, const std::string &name, Vector2 position,
          Rectangle bound, Color tint = WHITE, Color bg = BLANK);
 

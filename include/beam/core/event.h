@@ -18,6 +18,18 @@ private:
   std::vector<std::shared_ptr<Node>> buffer;
 
 public:
+
+  /// @brief Drop this node's children (see Node::release).
+  void release() override {
+    Node::release();
+    for (auto &child : buffer) {
+      if (child) {
+        child->release();
+      }
+    }
+    buffer.clear();
+  }
+
   explicit Event(const std::string &name = "Event");
 
   /**

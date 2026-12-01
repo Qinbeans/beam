@@ -43,6 +43,14 @@ private:
   std::function<void(Model3D *, SharedManager)> drawCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    Object3D::release();
+    updateCallback = nullptr;
+    drawCallback = nullptr;
+  }
+
   /**
    * @brief Load (or reuse a cached) model and place it in the world.
    * @param manager Manager used to cache the underlying Model asset.

@@ -15,6 +15,13 @@ protected:
   std::function<void(ColorBarAlpha *, SharedManager)> changeCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    changeCallback = nullptr;
+  }
+
   ColorBarAlpha(Vector2 position, Vector2 size, float alpha = 1.0f)
       : alpha(alpha), position(position), size(size) {}
 

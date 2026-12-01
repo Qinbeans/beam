@@ -28,6 +28,13 @@ protected:
   std::function<void(TextInputBox *, SharedManager, int)> onButtonCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    onButtonCallback = nullptr;
+  }
+
   TextInputBox(const std::string &title, const std::string &message,
                const std::vector<std::string> &buttons, Vector2 position,
                Vector2 size, Color bg = LIGHTGRAY, Color fg = DARKGRAY)

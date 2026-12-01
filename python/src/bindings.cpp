@@ -1973,7 +1973,25 @@ NB_MODULE(_beam, m) {
       // Release the GIL for the game loop so background threads (e.g. the
       // WebSocketClient's ASIO thread) can call back into Python while it
       // runs; Node trampolines re-acquire the GIL for each Python override.
-      .def("run", &App::run, nb::call_guard<nb::gil_scoped_release>())
+      //
+      // When the loop ends, App::run releases the tree, which lets go of the
+      // Python objects it kept alive. That takes the GIL, so the release
+      // happens after it is reacquired here rather than inside the loop.
+      // Then a collection, while the window is still open: what the tree held
+      // is mostly Python cycles (a scene and the camera that is its child),
+      // and left to the interpreter they would be freed after the GL context
+      // is gone -- or, at shutdown, not at all, which nanobind reports as a
+      // leak of every node in the game.
+      .def("run",
+           [](App &self) {
+             {
+               nb::gil_scoped_release release;
+               self.runLoop();
+             }
+             self.release();
+             nb::module_::import_("gc").attr("collect")();
+           })
+      .def("release", &App::release)
       .def("get_manager", &App::getManager);
 
   // -- logger --------------------------------------------------------------

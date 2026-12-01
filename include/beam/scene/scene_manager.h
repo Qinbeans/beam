@@ -29,6 +29,18 @@ public:
   void update(float deltaTime, SharedManager) override;
   void draw(SharedManager) override;
 
+  /// @brief Drop every scene, and the scenes' children (see Node::release).
+  void release() override {
+    Node::release();
+    for (auto &[name, scene] : scenes) {
+      if (scene) {
+        scene->release();
+      }
+    }
+    scenes.clear();
+    currentScene.reset();
+  }
+
   void switchToScene(const std::string &name, SharedManager);
   std::shared_ptr<Scene> getCurrentScene() const;
   std::shared_ptr<Scene> getScene(const std::string &name) const;

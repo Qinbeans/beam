@@ -38,6 +38,11 @@ Event &App::getEvent() { return *rootEvent; }
 SceneManager &App::getSceneManager() { return *sceneManager; }
 
 void App::run() {
+  runLoop();
+  release();
+}
+
+void App::runLoop() {
   while (!WindowShouldClose() && !manager->closed()) {
     float deltaTime = GetFrameTime();
 
@@ -53,6 +58,8 @@ void App::run() {
     EndDrawing();
   }
 }
+
+void App::release() { rootEvent->release(); }
 
 SharedManager App::getManager() const { return manager; }
 

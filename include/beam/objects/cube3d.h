@@ -22,6 +22,14 @@ private:
   std::function<void(Cube3D *, SharedManager)> drawCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    Object3D::release();
+    updateCallback = nullptr;
+    drawCallback = nullptr;
+  }
+
   /**
    * @brief Construct a cube.
    * @param name Node name.

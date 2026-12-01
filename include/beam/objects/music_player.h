@@ -29,6 +29,13 @@ private:
   std::function<void(float, MusicPlayer *, SharedManager)> updateCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    updateCallback = nullptr;
+  }
+
   /**
    * @brief Load (or reuse a cached) music stream and construct a
    * MusicPlayer for it.

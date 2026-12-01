@@ -24,6 +24,13 @@ protected:
   std::function<void(TabBar *, SharedManager)> changeCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    changeCallback = nullptr;
+  }
+
   TabBar(const std::vector<std::string> &items, Vector2 position,
          Vector2 size, int active = 0, Color bg = LIGHTGRAY,
          Color fg = DARKGRAY, Color bgActive = DARKGRAY,
