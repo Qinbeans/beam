@@ -13,6 +13,18 @@ protected:
   std::vector<std::shared_ptr<Node>> buffer;
 
 public:
+
+  /// @brief Drop this node's children (see Node::release).
+  void release() override {
+    Node::release();
+    for (auto &child : buffer) {
+      if (child) {
+        child->release();
+      }
+    }
+    buffer.clear();
+  }
+
   explicit Scene(const std::string &name = "Scene");
 
   template <typename T> Scene &operator<<(std::shared_ptr<T> child) {

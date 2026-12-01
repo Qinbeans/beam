@@ -24,6 +24,13 @@ protected:
   std::function<void(ValueBoxFloat *, SharedManager)> changeCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    changeCallback = nullptr;
+  }
+
   ValueBoxFloat(const std::string &text, Vector2 position, Vector2 size,
                 float value = 0.0f, Color bg = LIGHTGRAY, Color fg = DARKGRAY,
                 const std::string &fontName = "default",

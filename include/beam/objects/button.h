@@ -24,6 +24,15 @@ protected:
   std::function<void(Button *, SharedManager)> clickCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    updateCallback = nullptr;
+    hoverCallback = nullptr;
+    clickCallback = nullptr;
+  }
+
   /**
    * @brief Construct a new Button object
    */

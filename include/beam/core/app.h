@@ -26,7 +26,21 @@ public:
   Event &getEvent();
   SceneManager &getSceneManager();
   void init();
+  /**
+   * @brief Run the game loop until the window closes, then release the tree
+   * (see release()).
+   */
   void run();
+
+  /// @brief Run the game loop until the window closes, and release nothing.
+  void runLoop();
+
+  /**
+   * @brief Drop every node, scene and callback the app holds (see
+   * Node::release()). run() does this itself once the loop ends; after it,
+   * the app has nothing left to draw.
+   */
+  void release();
 
   // getters
   SharedManager getManager() const;

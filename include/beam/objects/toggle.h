@@ -24,6 +24,13 @@ protected:
   std::function<void(Toggle *, SharedManager)> changeCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    changeCallback = nullptr;
+  }
+
   Toggle(const std::string &text, Vector2 position, Vector2 size,
          bool active = false, Color bg = LIGHTGRAY, Color fg = DARKGRAY,
          Color bgActive = DARKGRAY, Color fgActive = WHITE,

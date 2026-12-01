@@ -20,6 +20,13 @@ protected:
   std::function<void(LabelButton *, SharedManager)> clickCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    clickCallback = nullptr;
+  }
+
   LabelButton(const std::string &text, Vector2 position, Vector2 size,
               Color fg = DARKGRAY, const std::string &fontName = "default",
               float fontSize = 20.0f, float fontSpacing = 1.0f)

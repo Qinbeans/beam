@@ -25,6 +25,13 @@ protected:
   std::function<void(ValueBox *, SharedManager)> changeCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    changeCallback = nullptr;
+  }
+
   ValueBox(const std::string &text, Vector2 position, Vector2 size,
            int value = 0, int minValue = 0, int maxValue = 100,
            Color bg = LIGHTGRAY, Color fg = DARKGRAY,

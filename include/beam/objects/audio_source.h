@@ -27,6 +27,13 @@ private:
   std::function<void(float, AudioSource *, SharedManager)> updateCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    updateCallback = nullptr;
+  }
+
   /**
    * @brief Load (or reuse a cached) sound and construct an AudioSource for
    * it.

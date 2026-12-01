@@ -22,6 +22,18 @@ protected:
   std::vector<std::shared_ptr<GameObject>> buffer;
 
 public:
+
+  /// @brief Drop this node's children (see Node::release).
+  void release() override {
+    GameObject::release();
+    for (auto &child : buffer) {
+      if (child) {
+        child->release();
+      }
+    }
+    buffer.clear();
+  }
+
   ScrollPanel(Vector2 position, Vector2 size, Rectangle content,
               Color bg = {245, 245, 245, 255}, Color fg = {131, 131, 131, 255})
       : position(position), size(size), content(content), scroll{0, 0},

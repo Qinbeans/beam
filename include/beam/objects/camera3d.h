@@ -50,6 +50,20 @@ private:
   std::function<void(Camera3D *, SharedManager)> drawCallback;
 
 public:
+
+  /// @brief Drop this node's children and callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    for (auto &child : buffer) {
+      if (child) {
+        child->release();
+      }
+    }
+    buffer.clear();
+    updateCallback = nullptr;
+    drawCallback = nullptr;
+  }
+
   /**
    * @brief Construct a 3D camera.
    * @param name Node name.

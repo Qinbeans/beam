@@ -32,6 +32,13 @@ private:
   void calculateTileCounts();
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    randomizerFunc = nullptr;
+  }
+
   // Constructor for pre-defined tile layout
   TileMap(const std::string &name, const std::vector<std::vector<int>> &tiles,
           int tileWidth, int tileHeight, Color tint = WHITE);

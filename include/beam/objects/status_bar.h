@@ -18,6 +18,13 @@ protected:
   std::function<void(StatusBar *, SharedManager)> clickCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    clickCallback = nullptr;
+  }
+
   StatusBar(const std::string &text, Vector2 position, Vector2 size,
             Color bg = LIGHTGRAY, Color fg = DARKGRAY)
       : text(text), position(position), size(size), bg(bg), fg(fg) {}

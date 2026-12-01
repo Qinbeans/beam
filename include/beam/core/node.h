@@ -30,6 +30,19 @@ public:
   virtual void update(float deltaTime, SharedManager);
   virtual void draw(SharedManager);
 
+  /**
+   * @brief Drop every child and callback this node holds, all the way down.
+   *
+   * A node made in Python is kept alive by the tree it is added to, and the
+   * Python objects behind callbacks are kept alive by the node that stores
+   * them. Neither reference is visible to Python's garbage collector, so a
+   * scene that refers back to its own camera or meshes -- which nearly every
+   * scene does -- is a cycle it can never free. App::run() calls this on the
+   * whole tree when the loop ends, while the window (and its GL context) is
+   * still up, so all of it can be freed then rather than leaked at exit.
+   */
+  virtual void release() {}
+
   // Setters
   void setPosition(float x, float y);
   void setActive(bool state);

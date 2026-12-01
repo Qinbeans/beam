@@ -20,6 +20,20 @@ private:
   std::function<void(Frame *, SharedManager)> drawCallback;
 
 public:
+
+  /// @brief Drop this node's children and callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    for (auto &child : buffer) {
+      if (child) {
+        child->release();
+      }
+    }
+    buffer.clear();
+    updateCallback = nullptr;
+    drawCallback = nullptr;
+  }
+
   Frame(const std::string &name, Vector2 origin, Rectangle bound,
         Color bg = BLANK);
 

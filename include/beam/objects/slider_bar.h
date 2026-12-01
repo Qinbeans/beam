@@ -22,6 +22,13 @@ protected:
   std::function<void(SliderBar *, SharedManager)> changeCallback;
 
 public:
+
+  /// @brief Drop this node's callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    changeCallback = nullptr;
+  }
+
   SliderBar(Vector2 position, Vector2 size, float value = 0.0f,
             float minValue = 0.0f, float maxValue = 1.0f,
             Color bg = LIGHTGRAY, Color fg = DARKGRAY,

@@ -23,6 +23,19 @@ protected:
   std::function<void(WindowBox *, SharedManager)> closeCallback;
 
 public:
+
+  /// @brief Drop this node's children and callbacks (see Node::release).
+  void release() override {
+    GameObject::release();
+    for (auto &child : buffer) {
+      if (child) {
+        child->release();
+      }
+    }
+    buffer.clear();
+    closeCallback = nullptr;
+  }
+
   WindowBox(const std::string &title, Vector2 position, Vector2 size,
             Color bg = LIGHTGRAY, Color fg = DARKGRAY)
       : GameObject("WindowBox"), title(title), position(position), size(size),
