@@ -8,6 +8,7 @@ MusicPlayer::MusicPlayer(SharedManager manager, const std::string &name,
     : GameObject(name), volume(volume), pitch(pitch), pan(pan) {
   std::string assetKey = musicPath + "Music";
   if (!manager->hasAsset(assetKey)) {
+    manager->ensureAudioDevice();
     manager->setAsset<Music>(assetKey, LoadMusicStream(musicPath.c_str()));
   }
   music = manager->getAsset<Music>(assetKey);

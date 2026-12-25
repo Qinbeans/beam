@@ -2,7 +2,7 @@
 
 Beam is a small C++17 game engine built on top of [raylib](https://www.raylib.com/), with a
 `Node` → `Scene`/`GameObject` hierarchy, an `App`/`Manager` game loop, and optional
-[nanobind](https://github.com/wjakob/nanobind)-based Python bindings.
+[nanobind](https://github.com/wjakob/nanobind)-based Python bindings, as well as Rust bindings.
 
 ## Features
 
@@ -15,6 +15,7 @@ Beam is a small C++17 game engine built on top of [raylib](https://www.raylib.co
   loop. See [WEBSOCKET_INTEGRATION.md](WEBSOCKET_INTEGRATION.md).
 - **Python bindings** — the same API exposed as the `beam` package, generated from
   [python/src/bindings.cpp](python/src/bindings.cpp).
+- **Rust bindings** — the same API as the `beam` crate, in [rust/](rust/).
 
 ## Building the C++ library and examples
 
@@ -52,20 +53,49 @@ app = beam.App("my game", 640, 360, 60)
 
 See [examples/python_demo/main.py](examples/python_demo/main.py) for a complete example.
 
+## Rust bindings
+
+The `beam-engine` crate in [rust/](rust/) builds the engine from this repository, so it needs what
+the C++ build needs: CMake and a C++17 compiler. It is only tested on Linux so far. Depend on it by
+git or path; the library is called `beam`:
+
+```toml
+[dependencies]
+beam-engine = { git = "https://github.com/Qinbeans/beam" }
+```
+
+```rust
+let app = beam::App::new("my game", 640, 360, 60)?;
+```
+
+See [examples/rust_demo/main.rs](examples/rust_demo/main.rs) for a complete example, and
+`cargo doc --open` for how the API differs from Python's. From `rust/`:
+
+```sh
+cargo run --example rust_demo
+cargo test                              # what works without a display
+cargo test --test window -- --ignored   # the rest; opens windows
+```
+
+Most classes are declared in [rust/objects.api](rust/objects.api), from which `build.rs` generates
+both the C++ and the Rust side. A new method on such a class is one line there.
+
 ## Repository layout
 
 ```
 include/beam/    Public C++ headers (core, objects, scene)
 src/             C++ implementation
 python/          nanobind bindings (python/src) and the beam package (python/beam)
-examples/        basic_game, websocket_example, and python_demo
+rust/            the Rust crate: objects.api, the C++ shim and the safe API over it
+examples/        basic_game, websocket_example, python_demo, and rust_demo
 scripts/         maintenance scripts (e.g. bump_version.py)
 ```
 
 ## Versioning
 
 `CMakeLists.txt`'s `project(Beam VERSION X.Y.Z ...)` is the source of truth for the project
-version; `pyproject.toml`'s `version` is kept in sync with it. Bump both with:
+version; the `version` in `pyproject.toml` and `rust/Cargo.toml` is kept in sync with it. Bump them
+all with:
 
 ```sh
 scripts/bump_version.py {major,minor,patch}

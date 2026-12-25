@@ -297,6 +297,15 @@ if(BEAM_BUILD_PYTHON_BINDINGS)
     install(TARGETS _beam LIBRARY DESTINATION beam)
 endif()
 
+# Rust bindings. Not meant to be switched on by hand: rust/build.rs does it, and
+# generates the sources in BEAM_RUST_GENERATED_DIR first.
+option(BEAM_BUILD_RUST_BINDINGS "Build the C++ half of the Rust bindings (set by rust/build.rs)" OFF)
+if(BEAM_BUILD_RUST_BINDINGS)
+    add_library(beam_rust STATIC rust/src/shim.cpp)
+    target_include_directories(beam_rust PRIVATE "${BEAM_RUST_GENERATED_DIR}")
+    target_link_libraries(beam_rust PRIVATE beam)
+endif()
+
 # Installation configuration
 include(GNUInstallDirs)
 

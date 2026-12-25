@@ -1,0 +1,785 @@
+# The object classes of beam, as seen from Rust. build.rs turns each class into a
+# C++ function table (compiled against the real headers, so a signature that no
+# longer matches fails the build) and the Rust type that calls it. Keep this in
+# step with python/src/bindings.cpp.
+#
+#   class Name : Parent       a node type; methods are inherited from Parent
+#     container               it has add(), taking GameObjects
+#     new(args)               constructor; C++ defaults fill whatever is left out
+#     name(args) -> type      set_text calls setText; "= cppName" overrides that
+#     name(event)             callback registration: FnMut(&Self, &Manager)
+#     name(update)            ... FnMut(f32, &Self, &Manager)
+#     name(button)            ... FnMut(&Self, &Manager, i32)
+#
+# Anything needing more than that is written by hand in shim.cpp and objects.rs.
+
+
+/// Base of everything that can be put in a `Frame`, `Camera2D` or `Camera3D`.
+class GameObject : Node
+  new(name: str)
+
+/// A line of text.
+class Text : GameObject
+  new(text: str, x: f32, y: f32)
+  set_text(text: str)
+  set_color(color: Color)
+  set_font_name(font_name: str)
+  set_font_size(size: f32)
+  set_font_spacing(spacing: f32)
+  get_text() -> String
+  get_color() -> Color
+  get_font_size() -> f32
+
+/// A clickable button.
+class Button : GameObject
+  new(text: str, font_size: f32, font_spacing: f32, position: Vector2, size: Vector2, padding: Padding, bg: Color, fg: Color, bg_hover: Color, fg_hover: Color)
+  set_text(text: str)
+  set_font_name(font_name: str)
+  set_font_size(size: f32)
+  set_font_spacing(spacing: f32)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_padding(padding: Padding)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_bg_hover_color(color: Color)
+  set_fg_hover_color(color: Color)
+  get_bounds() -> Rectangle
+  get_size() -> Vector2
+  get_padding() -> Padding
+  is_hovered() -> bool
+  is_clicked() -> bool
+  on_update(update)
+  on_hover(event)
+  on_click(event)
+
+/// A single-line text field.
+class Input : Button
+  new(placeholder: str, font_size: f32, font_spacing: f32, position: Vector2, size: Vector2, padding: Padding, bg: Color, fg: Color, bg_hover: Color, fg_hover: Color, cursor_blink_time: f32)
+  set_content(content: str)
+  set_focused(focused: bool)
+  get_content() -> String
+  is_focused() -> bool
+  on_focus(event)
+  on_blur(event)
+
+/// A labelled check box.
+class CheckBox : GameObject
+  new(text: str, position: Vector2, size: Vector2)
+  set_text(text: str)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_checked(checked: bool)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_font_name(font_name: str)
+  set_font_size(size: f32)
+  set_font_spacing(spacing: f32)
+  get_text() -> String
+  get_position() -> Vector2
+  get_size() -> Vector2
+  is_checked() -> bool
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A button that stays pressed.
+class Toggle : GameObject
+  new(text: str, position: Vector2, size: Vector2)
+  set_text(text: str)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_active(active: bool)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_bg_active_color(color: Color)
+  set_fg_active_color(color: Color)
+  set_font_name(font_name: str)
+  set_font_size(size: f32)
+  set_font_spacing(spacing: f32)
+  get_text() -> String
+  get_position() -> Vector2
+  get_size() -> Vector2
+  is_active() -> bool
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bg_active_color() -> Color
+  get_fg_active_color() -> Color
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A slider between two values.
+class Slider : GameObject
+  new(position: Vector2, size: Vector2)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_value(value: f32)
+  set_range(min_value: f32, max_value: f32)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_text_left(text: str)
+  set_text_right(text: str)
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_value() -> f32
+  get_min_value() -> f32
+  get_max_value() -> f32
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A progress bar.
+class ProgressBar : GameObject
+  new(position: Vector2, size: Vector2)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_value(value: f32)
+  set_range(min_value: f32, max_value: f32)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_text_left(text: str)
+  set_text_right(text: str)
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_value() -> f32
+  get_min_value() -> f32
+  get_max_value() -> f32
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+
+/// A titled outline around other controls.
+class GroupBox : GameObject
+  new(text: str, position: Vector2, size: Vector2)
+  set_text(text: str)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_color(color: Color)
+  get_text() -> String
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_color() -> Color
+  get_bounds() -> Rectangle
+
+/// A separator line, optionally with text.
+class Line : GameObject
+  new(position: Vector2, size: Vector2)
+  set_text(text: str)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_color(color: Color)
+  get_text() -> String
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_color() -> Color
+  get_bounds() -> Rectangle
+
+/// A placeholder rectangle.
+class DummyRec : GameObject
+  new(text: str, position: Vector2, size: Vector2)
+  set_text(text: str)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  get_text() -> String
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_click(event)
+
+/// A status bar.
+class StatusBar : GameObject
+  new(text: str, position: Vector2, size: Vector2)
+  set_text(text: str)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  get_text() -> String
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_click(event)
+
+/// A 2D grid.
+class Grid : GameObject
+  new(position: Vector2, size: Vector2)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_spacing(spacing: f32)
+  set_subdivisions(subdivisions: i32)
+  set_color(color: Color)
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_spacing() -> f32
+  get_subdivisions() -> i32
+  get_color() -> Color
+  get_mouse_cell() -> Vector2
+  get_bounds() -> Rectangle
+
+/// A clickable label with no button chrome.
+class LabelButton : GameObject
+  new(text: str, position: Vector2, size: Vector2)
+  set_text(text: str)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_fg_color(color: Color)
+  set_font_name(font_name: str)
+  set_font_size(size: f32)
+  set_font_spacing(spacing: f32)
+  get_text() -> String
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_click(event)
+
+/// A group of toggles of which one is active.
+class ToggleGroup : GameObject
+  new(items: strs, position: Vector2, size: Vector2)
+  set_items(items: strs)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_active(active: i32)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_bg_active_color(color: Color)
+  set_fg_active_color(color: Color)
+  set_font_name(font_name: str)
+  set_font_size(size: f32)
+  set_font_spacing(spacing: f32)
+  get_items() -> Vec<String>
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_active() -> i32
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bg_active_color() -> Color
+  get_fg_active_color() -> Color
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A slider that snaps between named items.
+class ToggleSlider : GameObject
+  new(items: strs, position: Vector2, size: Vector2)
+  set_items(items: strs)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_active(active: i32)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_font_name(font_name: str)
+  set_font_size(size: f32)
+  set_font_spacing(spacing: f32)
+  get_items() -> Vec<String>
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_active() -> i32
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A button that cycles through items.
+class ComboBox : GameObject
+  new(items: strs, position: Vector2, size: Vector2)
+  set_items(items: strs)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_active(active: i32)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_font_name(font_name: str)
+  set_font_size(size: f32)
+  set_font_spacing(spacing: f32)
+  get_items() -> Vec<String>
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_active() -> i32
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A slider drawn as a filled bar.
+class SliderBar : GameObject
+  new(position: Vector2, size: Vector2)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_value(value: f32)
+  set_range(min_value: f32, max_value: f32)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_text_left(text: str)
+  set_text_right(text: str)
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_value() -> f32
+  get_min_value() -> f32
+  get_max_value() -> f32
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A drop-down list.
+class DropdownBox : GameObject
+  new(items: strs, position: Vector2, size: Vector2)
+  set_items(items: strs)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_active(active: i32)
+  set_open(open: bool)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_font_name(font_name: str)
+  set_font_size(size: f32)
+  set_font_spacing(spacing: f32)
+  get_items() -> Vec<String>
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_active() -> i32
+  is_open() -> bool
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// An integer field with plus and minus buttons.
+class Spinner : GameObject
+  new(text: str, position: Vector2, size: Vector2)
+  set_text(text: str)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_value(value: i32)
+  set_range(min_value: i32, max_value: i32)
+  set_edit_mode(edit_mode: bool)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_font_name(font_name: str)
+  set_font_size(size: f32)
+  set_font_spacing(spacing: f32)
+  get_text() -> String
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_value() -> i32
+  get_min_value() -> i32
+  get_max_value() -> i32
+  is_edit_mode() -> bool
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// An integer field.
+class ValueBox : GameObject
+  new(text: str, position: Vector2, size: Vector2)
+  set_text(text: str)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_value(value: i32)
+  set_range(min_value: i32, max_value: i32)
+  set_edit_mode(edit_mode: bool)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_font_name(font_name: str)
+  set_font_size(size: f32)
+  set_font_spacing(spacing: f32)
+  get_text() -> String
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_value() -> i32
+  get_min_value() -> i32
+  get_max_value() -> i32
+  is_edit_mode() -> bool
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A floating-point field.
+class ValueBoxFloat : GameObject
+  new(text: str, position: Vector2, size: Vector2)
+  set_text(text: str)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_value(value: f32)
+  set_edit_mode(edit_mode: bool)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_font_name(font_name: str)
+  set_font_size(size: f32)
+  set_font_spacing(spacing: f32)
+  get_text() -> String
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_value() -> f32
+  is_edit_mode() -> bool
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A titled window with a close button and children.
+class WindowBox : GameObject
+  container
+  new(title: str, position: Vector2, size: Vector2)
+  set_title(title: str)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  get_title() -> String
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_close(event)
+
+/// A scrollable area with children.
+class ScrollPanel : GameObject
+  container
+  new(position: Vector2, size: Vector2, content: Rectangle)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_content(content: Rectangle)
+  set_scroll(scroll: Vector2)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_content() -> Rectangle
+  get_scroll() -> Vector2
+  get_view() -> Rectangle
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+
+/// A scrollable list.
+class ListView : GameObject
+  new(items: strs, position: Vector2, size: Vector2)
+  set_items(items: strs)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_scroll_index(scroll_index: i32)
+  set_active(active: i32)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  get_items() -> Vec<String>
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_scroll_index() -> i32
+  get_active() -> i32
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_focus_index() -> i32
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A row of tabs.
+class TabBar : GameObject
+  new(items: strs, position: Vector2, size: Vector2)
+  set_items(items: strs)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_hscroll(hscroll: i32)
+  set_active(active: i32)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  set_bg_active_color(color: Color)
+  set_fg_active_color(color: Color)
+  get_items() -> Vec<String>
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_hscroll() -> i32
+  get_active() -> i32
+  get_focus_index() -> i32
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bg_active_color() -> Color
+  get_fg_active_color() -> Color
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A message with a row of buttons.
+class MessageBox : GameObject
+  new(title: str, message: str, buttons: strs, position: Vector2, size: Vector2)
+  set_title(title: str)
+  set_message(message: str)
+  set_buttons(buttons: strs)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  get_title() -> String
+  get_message() -> String
+  get_buttons() -> Vec<String>
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_last_button() -> i32
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_button(button)
+
+/// A prompt with a text field and a row of buttons.
+class TextInputBox : GameObject
+  new(title: str, message: str, buttons: strs, position: Vector2, size: Vector2)
+  set_title(title: str)
+  set_message(message: str)
+  set_content(content: str)
+  set_buttons(buttons: strs)
+  set_secret_view(secret_view: bool)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  set_bg_color(color: Color)
+  set_fg_color(color: Color)
+  get_title() -> String
+  get_message() -> String
+  get_content() -> String
+  get_buttons() -> Vec<String>
+  is_secret_view() -> bool
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_last_button() -> i32
+  get_bg_color() -> Color
+  get_fg_color() -> Color
+  get_bounds() -> Rectangle
+  on_button(button)
+
+/// A color panel with a hue bar.
+class ColorPicker : GameObject
+  new(position: Vector2, size: Vector2)
+  set_color(color: Color)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  get_color() -> Color
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A saturation/value panel.
+class ColorPanel : GameObject
+  new(position: Vector2, size: Vector2)
+  set_color(color: Color)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  get_color() -> Color
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// An alpha slider.
+class ColorBarAlpha : GameObject
+  new(position: Vector2, size: Vector2)
+  set_alpha(alpha: f32)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  get_alpha() -> f32
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A hue slider.
+class ColorBarHue : GameObject
+  new(position: Vector2, size: Vector2)
+  set_hue(hue: f32)
+  set_position(position: Vector2)
+  set_size(size: Vector2)
+  get_hue() -> f32
+  get_position() -> Vector2
+  get_size() -> Vector2
+  get_bounds() -> Rectangle
+  on_change(event)
+
+/// A cut of the `textureMap` image asset.
+class Sprite : GameObject
+  set_position(position: Vector2)
+  set_bound(bound: Rectangle)
+  set_tint(tint: Color)
+  set_background_color(color: Color)
+  set_rotation(rotation: f32)
+  set_scale(scale: f32)
+  get_position() -> Vector2
+  get_bound() -> Rectangle
+  get_tint() -> Color
+  get_background_color() -> Color
+  get_rotation() -> f32
+  get_scale() -> f32
+  on_update(update)
+  on_draw(event)
+
+/// A panel with children.
+class Frame : GameObject
+  container
+  new(name: str, origin: Vector2, bound: Rectangle)
+  set_origin(origin: Vector2)
+  set_bound(bound: Rectangle)
+  set_background_color(color: Color)
+  set_rotation(rotation: f32)
+  get_origin() -> Vector2
+  get_bound() -> Rectangle
+  get_background_color() -> Color
+  get_rotation() -> f32
+  on_update(update)
+  on_draw(event)
+
+/// A grid of tiles cut from one texture.
+class TileMap : GameObject
+  generate_tiles()
+  get_tile_at(tile_x: i32, tile_y: i32) -> i32
+  set_tile_at(tile_x: i32, tile_y: i32, tile_index: i32)
+  get_world_position() -> Vector2
+  set_world_position(x: f32, y: f32)
+  get_map_size() -> Vector2
+  get_texture_tile_count() -> Vector2
+  get_total_tile_count() -> i32
+  regenerate_area(start_x: i32, start_y: i32, width: i32, height: i32)
+
+/// Base of everything with a 3D transform.
+class Object3D : GameObject
+  new(name: str, position: Vector3)
+  set_position(position: Vector3)
+  set_rotation_axis(rotation_axis: Vector3)
+  set_rotation_angle(rotation_angle: f32)
+  set_scale(scale: Vector3)
+  set_pivot(pivot: Vector3)
+  set_euler(pitch: f32, yaw: f32, roll: f32)
+  set_tint(tint: Color)
+  get_position() -> Vector3
+  get_rotation_axis() -> Vector3
+  get_rotation_angle() -> f32
+  get_scale() -> Vector3
+  get_pivot() -> Vector3
+  get_euler() -> Vector3
+  get_tint() -> Color
+  get_local_matrix() -> Matrix
+  get_world_matrix() -> Matrix
+  get_world_position() -> Vector3
+  get_bounding_box() -> BoundingBox
+  check_ray_collision(ray: Ray) -> RayCollision
+  collides_with(other: &Object3D) -> bool
+
+/// A box.
+class Cube3D : Object3D
+  new(name: str, position: Vector3, size: Vector3)
+  set_size(size: Vector3)
+  set_wireframe(wireframe: bool)
+  set_wire_color(wire_color: Color)
+  get_size() -> Vector3
+  is_wireframe() -> bool
+  get_wire_color() -> Color
+  on_update(update)
+  on_draw(event)
+
+/// A mesh, drawn with its own transform.
+class Mesh3D : Object3D
+  set_wireframe(wireframe: bool)
+  is_wireframe() -> bool
+  on_update(update)
+  on_draw(event)
+
+/// A model loaded from a file, optionally animated.
+class Model3D : Object3D
+  set_wireframe(wireframe: bool)
+  is_wireframe() -> bool
+  get_animation_names() -> Vec<String>
+  play_animation(name: str, looping: bool, speed: f32)
+  crossfade_to(name: str, duration: f32, looping: bool, speed: f32)
+  pause_animation()
+  resume_animation()
+  get_current_animation() -> String
+  is_crossfading() -> bool
+  get_blend_factor() -> f32
+  set_animation_fps(fps: f32) = setAnimationFPS
+  get_bone_count() -> i32
+  get_bone_name(index: i32) -> String
+  get_bone_parent(index: i32) -> i32
+  on_update(update)
+  on_draw(event)
+
+/// Draws its children in 3D.
+class Camera3D : GameObject
+  container
+  new(name: str, position: Vector3, target: Vector3)
+  child_count() -> usize
+  set_position(position: Vector3)
+  set_target(target: Vector3)
+  set_up(up: Vector3)
+  set_fovy(fovy: f32)
+  set_projection(projection: i32)
+  set_mode(mode: i32)
+  get_position() -> Vector3
+  get_target() -> Vector3
+  get_up() -> Vector3
+  get_fovy() -> f32
+  get_projection() -> i32
+  get_mode() -> i32
+  get_view_matrix() -> Matrix
+  world_to_screen(point: Vector3) -> Vector2
+  screen_to_world_ray(point: Vector2) -> Ray
+  on_update(update)
+  on_draw(event)
+
+/// Draws its children through a 2D camera.
+class Camera2D : GameObject
+  container
+  new(name: str, offset: Vector2, target: Vector2)
+  set_offset(offset: Vector2)
+  set_target(target: Vector2)
+  set_rotation(rotation: f32)
+  set_zoom(zoom: f32)
+  get_offset() -> Vector2
+  get_target() -> Vector2
+  get_rotation() -> f32
+  get_zoom() -> f32
+  get_view_matrix() -> Matrix
+  world_to_screen(point: Vector2) -> Vector2
+  screen_to_world(point: Vector2) -> Vector2
+  on_update(update)
+  on_draw(event)
+
+/// A sound effect.
+class AudioSource : GameObject
+  play()
+  stop()
+  pause()
+  resume()
+  is_playing() -> bool
+  set_volume(volume: f32)
+  set_pitch(pitch: f32)
+  set_pan(pan: f32)
+  get_volume() -> f32
+  get_pitch() -> f32
+  get_pan() -> f32
+  on_update(update)
+
+/// Streamed music.
+class MusicPlayer : GameObject
+  play()
+  stop()
+  pause()
+  resume()
+  is_playing() -> bool
+  set_looping(looping: bool)
+  is_looping() -> bool
+  set_volume(volume: f32)
+  set_pitch(pitch: f32)
+  set_pan(pan: f32)
+  get_volume() -> f32
+  get_pitch() -> f32
+  get_pan() -> f32
+  get_time_played() -> f32
+  get_time_length() -> f32
+  on_update(update)

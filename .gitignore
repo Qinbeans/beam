@@ -12,3 +12,5 @@ __pycache__/
 *.pyc
 dist/
 *.egg-info/
+rust/target/
+rust/Cargo.lock

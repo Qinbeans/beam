@@ -18,6 +18,7 @@
 
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -115,6 +116,9 @@ struct PyScene : Scene {
   }
 };
 
+// The audio counterpart of canReleaseGpuAsset() (asset.h).
+inline bool canReleaseAudio() { return IsAudioDeviceReady(); }
+
 // raylib's Image/Texture2D/Font/Sound are plain structs with no destructor;
 // beam owns them via ImageAsset/TextureAsset/FontAsset/SoundAsset (asset.h),
 // which call the matching Unload* when the Manager drops or replaces the
@@ -128,7 +132,8 @@ struct PyScene : Scene {
 // long as the Manager keeps that asset around - the same borrow contract
 // Manager::getAsset<T>'s C++ callers (button.cpp, sprite.cpp) already rely
 // on.
-template <typename T, void (*Unload)(T)> struct AssetHandle {
+template <typename T, void (*Unload)(T), bool (*CanRelease)() = canReleaseGpuAsset>
+struct AssetHandle {
   T data{};
   bool owned = false;
 
@@ -165,7 +170,9 @@ private:
     // so a Mesh still referenced when the script ends would unload its VAO
     // against a destroyed GL context and segfault. There is nothing to release
     // at that point anyway: raylib tears the context down with the window.
-    if (owned && IsWindowReady())
+    // Sounds and music likewise need the audio device, whose lock is gone once
+    // the Manager has closed it.
+    if (owned && CanRelease())
       Unload(data);
     owned = false;
   }
@@ -174,12 +181,24 @@ private:
 using ImageHandle = AssetHandle<Image, UnloadImage>;
 using TextureHandle = AssetHandle<Texture2D, UnloadTexture>;
 using FontHandle = AssetHandle<Font, UnloadFont>;
-using SoundHandle = AssetHandle<Sound, UnloadSound>;
-using MusicHandle = AssetHandle<Music, UnloadMusicStream>;
+using SoundHandle = AssetHandle<Sound, UnloadSound, canReleaseAudio>;
+using MusicHandle = AssetHandle<Music, UnloadMusicStream, canReleaseAudio>;
 using MeshHandle = AssetHandle<Mesh, UnloadMesh>;
 using ShaderHandle = AssetHandle<Shader, UnloadShader>;
 using MaterialHandle = AssetHandle<Material, UnloadMaterial>;
 using ModelHandle = AssetHandle<Model, UnloadModel>;
+
+// The most recent App's Manager. load_sound/load_music take no Manager, but the
+// audio device has to be open before they load anything, and going through the
+// Manager is what gets it closed again.
+std::weak_ptr<Manager> currentManager;
+
+void requireAudioDevice() {
+  if (auto manager = currentManager.lock())
+    manager->ensureAudioDevice();
+  else if (!IsAudioDeviceReady())
+    InitAudioDevice(); // No App yet: the device stays open until exit.
+}
 
 // Vertex data for upload_mesh() arrives as any 1-D, C-contiguous CPU buffer:
 // numpy arrays, array.array, memoryview, bytes, ... Accepting the buffer
@@ -523,11 +542,18 @@ NB_MODULE(_beam, m) {
       "load_font", [](const std::string &path) { return FontHandle(LoadFont(path.c_str())); },
       nb::arg("path"));
   m.def(
-      "load_sound", [](const std::string &path) { return SoundHandle(LoadSound(path.c_str())); },
+      "load_sound",
+      [](const std::string &path) {
+        requireAudioDevice();
+        return SoundHandle(LoadSound(path.c_str()));
+      },
       nb::arg("path"));
   m.def(
       "load_music",
-      [](const std::string &path) { return MusicHandle(LoadMusicStream(path.c_str())); },
+      [](const std::string &path) {
+        requireAudioDevice();
+        return MusicHandle(LoadMusicStream(path.c_str()));
+      },
       nb::arg("path"));
   m.def(
       "load_model", [](const std::string &path) { return ModelHandle(LoadModel(path.c_str())); },
@@ -1954,8 +1980,14 @@ NB_MODULE(_beam, m) {
   // -- app --------------------------------------------------------------
 
   nb::class_<App>(m, "App")
-      .def(nb::init<const std::string &, int, int, int, bool, bool>(), nb::arg("title"),
-           nb::arg("width"), nb::arg("height"), nb::arg("fps"), nb::arg("fullscreen") = false,
+      .def("__init__",
+           [](App *self, const std::string &title, int width, int height, int fps,
+              bool fullscreen, bool resizable) {
+             new (self) App(title, width, height, fps, fullscreen, resizable);
+             currentManager = self->getManager();
+           },
+           nb::arg("title"), nb::arg("width"), nb::arg("height"), nb::arg("fps"),
+           nb::arg("fullscreen") = false,
            nb::arg("resizable") = false)
       // Recover App's own shared_ptr via shared_from_this() rather than
       // exposing a bare reference: this hands Python the real owning pointer,

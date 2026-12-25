@@ -16,17 +16,8 @@ private:
   std::unordered_map<std::string, std::any> states;
   Color bg;
   bool isclosed;
-  bool audioDeviceReady;
-
-  // Lazily starts raylib's audio device the first time a Sound/Music asset
-  // is stored, so apps that never use audio never pay InitAudioDevice's
-  // cost. Safe to call more than once; only the first call does anything.
-  void ensureAudioDevice() {
-    if (!audioDeviceReady) {
-      InitAudioDevice();
-      audioDeviceReady = true;
-    }
-  }
+  // Whether this Manager opened the audio device, and so has to close it.
+  bool ownsAudioDevice;
 
   // Helper template to map raylib types to asset types
   template <typename T> struct AssetTypeMap {
@@ -34,7 +25,7 @@ private:
   };
 
 public:
-  Manager() : bg(RAYWHITE), isclosed(false), audioDeviceReady(false) {}
+  Manager() : bg(RAYWHITE), isclosed(false), ownsAudioDevice(false) {}
 
   // Manager owns Assets via unique_ptr and is always shared through
   // SharedManager; deleting these explicitly (rather than leaving them
@@ -43,14 +34,26 @@ public:
   Manager(const Manager &) = delete;
   Manager &operator=(const Manager &) = delete;
 
-  // Shuts down the audio device if ensureAudioDevice() ever started it.
+  // Starts raylib's audio device unless it is already running, whoever
+  // started it. Call this *before* LoadSound()/LoadMusicStream(): raylib
+  // converts to the device's sample rate while loading, so anything loaded
+  // without a device comes out empty. Only audio code calls it, so apps that
+  // never use audio never pay InitAudioDevice's cost.
+  void ensureAudioDevice() {
+    if (!IsAudioDeviceReady()) {
+      InitAudioDevice();
+      ownsAudioDevice = IsAudioDeviceReady();
+    }
+  }
+
+  // Shuts down the audio device if ensureAudioDevice() started it.
   // A destructor body runs *before* member destruction, so `assets` (which
   // may own Sound/Music resources whose dtors call UnloadSound/
   // UnloadMusicStream) is cleared explicitly here first, ensuring every
   // audio asset is unloaded while the device is still open.
   ~Manager() {
     assets.clear();
-    if (audioDeviceReady) {
+    if (ownsAudioDevice) {
       CloseAudioDevice();
     }
   }

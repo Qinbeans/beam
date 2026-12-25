@@ -1,7 +1,7 @@
 name: Version Bump
 
 # Manually triggered: pick a bump size, this opens a PR that bumps the
-# version in CMakeLists.txt and pyproject.toml. Merging that PR triggers
+# version in CMakeLists.txt, pyproject.toml and rust/Cargo.toml. Merging that PR triggers
 # release.yml, which builds the Linux Python wheel and publishes a GitHub
 # Release.
 on:

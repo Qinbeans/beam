@@ -8,6 +8,7 @@ AudioSource::AudioSource(SharedManager manager, const std::string &name,
     : GameObject(name), volume(volume), pitch(pitch), pan(pan) {
   std::string assetKey = soundPath + "Sound";
   if (!manager->hasAsset(assetKey)) {
+    manager->ensureAudioDevice();
     manager->setAsset<Sound>(assetKey, LoadSound(soundPath.c_str()));
   }
   sound = manager->getAsset<Sound>(assetKey);

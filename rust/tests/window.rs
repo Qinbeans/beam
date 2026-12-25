@@ -1,0 +1,439 @@
+//! What needs a window, and so a display:
+//!
+//!     cargo test --test window -- --ignored
+//!
+//! There can be one window per process and GLFW wants one thread for it, so
+//! these run as parts of a single test.
+
+use std::cell::{Cell, RefCell};
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::rc::Rc;
+
+use beam::*;
+
+type Log = Rc<RefCell<Vec<String>>>;
+
+fn open() -> App {
+    App::new("beam test", 160, 120, 0).unwrap()
+}
+
+/// Runs `app` with a scene holding the given children, closing it after `frames`.
+fn play(app: &App, frames: u32, scene: Scene) {
+    let mut left = frames;
+    let closer = Node::with_behavior(
+        "closer",
+        OnUpdate(move |manager: &Manager| {
+            left -= 1;
+            if left == 0 {
+                manager.close();
+            }
+        }),
+    );
+    app.get_event().add(&closer);
+    let name = scene.get_name();
+    app.get_scene_manager().add(&scene);
+    assert!(
+        app.get_scene_manager()
+            .switch_to_scene(&name, &app.get_manager())
+    );
+    app.init();
+    app.run();
+}
+
+struct OnUpdate<F>(F);
+impl<F: FnMut(&Manager) + 'static> NodeBehavior for OnUpdate<F> {
+    fn update(&mut self, _: &Node, _: f32, manager: &Manager) {
+        (self.0)(manager)
+    }
+}
+
+/// Counts how many of itself have been dropped.
+struct Dropped(Rc<Cell<u32>>);
+impl Drop for Dropped {
+    fn drop(&mut self) {
+        self.0.set(self.0.get() + 1);
+    }
+}
+
+#[test]
+#[ignore = "opens windows"]
+fn window() {
+    only_one_app();
+    scenes_switch_between_frames();
+    children_can_change_during_the_walk();
+    cycles_are_freed();
+    panics_come_out_of_run();
+    release_waits_for_the_walk();
+    meshes_and_shaders();
+    assets();
+    audio();
+    nodes_can_outlive_the_window();
+}
+
+fn only_one_app() {
+    let app = open();
+    assert!(App::new("second", 10, 10, 0).is_err());
+    std::thread::spawn(|| assert!(gen_mesh_cube(1.0, 1.0, 1.0).is_err()))
+        .join()
+        .unwrap();
+    drop(app);
+}
+
+fn scenes_switch_between_frames() {
+    struct Logged {
+        log: Log,
+        scenes: SceneManager,
+        next: &'static str,
+    }
+    impl SceneBehavior for Logged {
+        fn update(&mut self, scene: &Scene, _: f32, manager: &Manager) {
+            self.log
+                .borrow_mut()
+                .push(format!("update {}", scene.get_name()));
+            // The scene is borrowed here, and on_exit needs it too.
+            assert!(self.scenes.switch_to_scene(self.next, manager));
+            assert!(!self.scenes.switch_to_scene("nowhere", manager));
+            self.log.borrow_mut().push("still here".into());
+        }
+        fn on_enter(&mut self, scene: &Scene, _: &Manager) {
+            self.log
+                .borrow_mut()
+                .push(format!("enter {}", scene.get_name()));
+        }
+        fn on_exit(&mut self, scene: &Scene, _: &Manager) {
+            self.log
+                .borrow_mut()
+                .push(format!("exit {}", scene.get_name()));
+        }
+    }
+
+    let app = open();
+    let log = Log::default();
+    let scenes = app.get_scene_manager();
+    let make = |name, next| {
+        Scene::with_behavior(
+            name,
+            Logged {
+                log: log.clone(),
+                scenes: scenes.clone(),
+                next,
+            },
+        )
+    };
+    scenes.add(&make("b", "a"));
+    play(&app, 2, make("a", "b"));
+    assert_eq!(
+        *log.borrow(),
+        [
+            "enter a",
+            "update a",
+            "still here",
+            "exit a",
+            "enter b", //
+            "update b",
+            "still here",
+            "exit b",
+            "enter a",
+        ]
+    );
+}
+
+fn children_can_change_during_the_walk() {
+    let app = open();
+    let scene = Scene::new("scene");
+    let camera = Camera3D::new("camera", Vector3::new(0.0, 0.0, 5.0), Vector3::default());
+    scene.add(&camera);
+
+    let updates = Rc::new(Cell::new(0));
+    for i in 0..4 {
+        // Each spawns more into the containers being walked, enough to make
+        // them reallocate, and removes itself, the only owner being the camera.
+        let cube = Cube3D::new("spawner", Vector3::default(), Vector3::new(1.0, 1.0, 1.0));
+        camera.add(&cube);
+        let (scene, camera, updates) = (scene.clone(), camera.clone(), updates.clone());
+        cube.on_update(move |_, cube, _| {
+            for _ in 0..50 {
+                let spawned = Cube3D::new("spawned", Vector3::default(), Vector3::default());
+                let updates = updates.clone();
+                spawned.on_update(move |_, _, _| updates.set(updates.get() + 1));
+                camera.add(&spawned);
+                scene.add(&Text::new("spawned", 0.0, 0.0));
+            }
+            // Replacing the running callback must not pull it from under us.
+            cube.on_update(|_, _, _| {});
+            assert!(camera.remove(cube), "cube {i}");
+        });
+    }
+    let count = Rc::new(Cell::new(0));
+    let (seen, watched) = (count.clone(), camera.clone());
+    camera.on_draw(move |_, _| seen.set(watched.child_count()));
+    play(&app, 3, scene);
+    assert_eq!(count.get(), 200);
+    assert_eq!(updates.get(), 400); // in the second and third frame
+}
+
+fn cycles_are_freed() {
+    let app = open();
+    let drops = Rc::new(Cell::new(0));
+    let scene = Scene::new("scene");
+    let text = Text::new("text", 0.0, 0.0);
+    let frame = Frame::new("frame", Vector2::default(), Rectangle::default());
+    let (cycle, guard) = ((scene.clone(), frame.clone()), Dropped(drops.clone()));
+    frame.on_update(move |_, _, _| {
+        let _ = (&cycle, &guard);
+    });
+    frame.add(&text);
+    scene.add(&frame);
+    drop((text, frame));
+    play(&app, 1, scene);
+    assert_eq!(drops.get(), 1);
+}
+
+fn panics_come_out_of_run() {
+    let app = open();
+    let scene = Scene::new("scene");
+    let frame = Frame::new("frame", Vector2::default(), Rectangle::default());
+    frame.on_draw(|_, _| panic!("on purpose"));
+    scene.add(&frame);
+    let panic = catch_unwind(AssertUnwindSafe(|| play(&app, 5, scene))).unwrap_err();
+    assert_eq!(*panic.downcast::<&str>().unwrap(), "on purpose");
+    // Nothing is stuck.
+    frame.on_draw(|_, manager| manager.close());
+    app.run();
+}
+
+fn release_waits_for_the_walk() {
+    let app = Rc::new(open());
+    let calls = Rc::new(Cell::new(0));
+    let (inner, seen) = (Rc::downgrade(&app), calls.clone());
+    let nested = OnUpdate(move |_: &Manager| {
+        seen.set(seen.get() + 1);
+        inner.upgrade().unwrap().release();
+    });
+    app.get_event()
+        .add(&Node::with_behavior("nested", nested))
+        .add(&Text::new("", 0.0, 0.0));
+    // Stepped by hand, a release is put off; in run() it is refused.
+    for _ in 0..2 {
+        app.get_event().update(0.0, &app.get_manager());
+    }
+    assert_eq!(calls.get(), 1);
+
+    let inner = Rc::downgrade(&app);
+    let nested = OnUpdate(move |_: &Manager| inner.upgrade().unwrap().release());
+    app.get_event().add(&Node::with_behavior("nested", nested));
+    assert!(catch_unwind(AssertUnwindSafe(|| app.run())).is_err());
+}
+
+fn meshes_and_shaders() {
+    let app = open();
+    let manager = app.get_manager();
+    let quad = |z: f32| {
+        upload_mesh(&MeshData {
+            vertices: &[-1.0, -1.0, z, 1.0, -1.0, z, 1.0, 1.0, z, -1.0, 1.0, z],
+            indices: Some(&[0, 1, 2, 0, 2, 3]),
+            normals: Some(&[0.0; 12]),
+            texcoords: Some(&[0.0; 8]),
+            colors: Some(&[255; 16]),
+            dynamic: false,
+        })
+        .unwrap()
+    };
+    assert_eq!(
+        (quad(0.0).vertex_count(), quad(0.0).triangle_count()),
+        (4, 2)
+    );
+    assert!(gen_mesh_plane(1.0, 1.0, 0, 1).is_err());
+    for mesh in [
+        gen_mesh_sphere(1.0, 8, 8),
+        gen_mesh_cylinder(1.0, 1.0, 8),
+        gen_mesh_cone(1.0, 1.0, 8),
+        gen_mesh_torus(0.5, 1.0, 8, 8),
+        gen_mesh_plane(1.0, 1.0, 2, 2),
+    ] {
+        assert!(mesh.unwrap().vertex_count() > 0);
+    }
+
+    let node = Mesh3D::new(&manager, "a", "quad", quad(0.0), Vector3::default());
+    let other = Mesh3D::new(&manager, "b", "quad", quad(0.0), Vector3::default());
+    assert!(node.set_mesh(&manager, "quad", quad(1.0)).is_err());
+    drop(other);
+    node.set_mesh(&manager, "quad", quad(1.0)).unwrap();
+    assert_eq!(node.get_bounding_box().max.z, 1.0);
+    node.set_mesh(&manager, "second", quad(2.0)).unwrap();
+    for (key, z) in [("quad", 1.0), ("second", 2.0), ("quad", 1.0)] {
+        node.use_mesh(&manager, key).unwrap();
+        assert_eq!(node.get_bounding_box().max.z, z);
+    }
+    assert!(node.use_mesh(&manager, "none").is_err());
+    node.set_mesh(&manager, "quad", quad(0.0)).unwrap();
+
+    assert!(load_shader_from_memory(None, Some("not glsl")).is_err());
+    let shader = load_shader_from_memory(
+        None,
+        Some("#version 330\nuniform vec4 paint; out vec4 color; void main() { color = paint; }"),
+    )
+    .unwrap();
+    let paint = shader.get_location("paint");
+    assert!(paint >= 0);
+    shader.set_vec4(paint, 0.0, 1.0, 0.0, 1.0);
+    node.set_shader(&shader);
+    drop(shader); // the node keeps it
+
+    let camera = Camera3D::new("camera", Vector3::new(0.0, 0.0, 1.0), Vector3::default());
+    camera.add(&node);
+    let shot = Rc::new(RefCell::new(None));
+    let seen = shot.clone();
+    camera.on_draw(move |_, _| *seen.borrow_mut() = Some(load_image_from_screen().unwrap()));
+    let scene = Scene::new("scene");
+    scene.add(&camera);
+    play(&app, 2, scene);
+
+    let image = shot.take().unwrap();
+    let pixels = image.pixels().unwrap();
+    let (width, height) = (image.width() as usize, image.height() as usize);
+    assert_eq!(pixels.len(), width * height * 4);
+    let middle = (height / 2 * width + width / 2) * 4;
+    assert_eq!(pixels[middle..middle + 4], [0, 255, 0, 255]);
+}
+
+fn assets() {
+    let app = open();
+    let manager = app.get_manager();
+    let path = std::env::temp_dir().join(format!("beam-rust-{}.png", std::process::id()));
+    let path = path.to_str().unwrap();
+    assert!(load_image_from_screen().unwrap().export(path));
+
+    let bound = Rectangle::new(0.0, 0.0, 16.0, 16.0);
+    let sprite = |bound| Sprite::new(&manager, "sprite", Vector2::default(), bound);
+    assert!(
+        sprite(bound)
+            .unwrap_err()
+            .to_string()
+            .contains("textureMap")
+    );
+    manager
+        .set_asset("textureMap", load_image(path).unwrap())
+        .unwrap();
+    assert!(
+        manager
+            .set_asset("textureMap", load_image(path).unwrap())
+            .is_err()
+    );
+    assert!(sprite(Rectangle::new(0.0, 0.0, 1e6, 16.0)).is_err());
+    let sprite = sprite(bound).unwrap();
+
+    assert_eq!(
+        manager
+            .get_asset::<Texture>("spriteTexture")
+            .unwrap()
+            .width(),
+        16
+    );
+    assert!(manager.get_asset::<Texture>("textureMap").is_err());
+    assert!(manager.get_asset::<Image>("nothing").is_err());
+    let texture = load_texture_from_image(&manager.get_asset::<Image>("textureMap").unwrap());
+    assert!(texture.unwrap().width() >= 160);
+    assert!(measure_text_ex("wide", 20.0, 1.0, None).unwrap().x > 10.0);
+
+    let tiles = TileMap::generate(
+        "map",
+        path,
+        (16, 16),
+        (2, 2),
+        Vector2::default(),
+        |x, _, _, _| x,
+        Color::default(),
+    );
+    assert!(tiles.get_total_tile_count() > 1);
+
+    let scene = Scene::new("scene");
+    scene.add(&sprite).add(&tiles);
+    play(&app, 2, scene);
+    std::fs::remove_file(path).unwrap();
+}
+
+/// A second of 440 Hz at a sample rate the device is unlikely to have.
+fn write_wav(path: &std::path::Path) {
+    let rate = 22050u32;
+    let samples: Vec<u8> = (0..rate)
+        .flat_map(|i| {
+            let phase = i as f32 / rate as f32 * 440.0 * std::f32::consts::TAU;
+            ((phase.sin() * 300.0) as i16).to_le_bytes()
+        })
+        .collect();
+    let mut wav = Vec::new();
+    wav.extend(b"RIFF");
+    wav.extend((36 + samples.len() as u32).to_le_bytes());
+    wav.extend(b"WAVEfmt ");
+    wav.extend(16u32.to_le_bytes());
+    wav.extend(1u16.to_le_bytes());
+    wav.extend(1u16.to_le_bytes());
+    wav.extend(rate.to_le_bytes());
+    wav.extend((rate * 2).to_le_bytes());
+    wav.extend(2u16.to_le_bytes());
+    wav.extend(16u16.to_le_bytes());
+    wav.extend(b"data");
+    wav.extend((samples.len() as u32).to_le_bytes());
+    wav.extend(samples);
+    std::fs::write(path, wav).unwrap();
+}
+
+fn audio() {
+    let app = open();
+    let manager = app.get_manager();
+    assert!(AudioSource::new(&manager, "none", "no/such.wav").is_err());
+
+    let path = std::env::temp_dir().join(format!("beam-rust-{}.wav", std::process::id()));
+    write_wav(&path);
+    let file = path.to_str().unwrap();
+    match load_sound(file) {
+        // The first sound ever loaded has content, see requireAudio in shim.cpp.
+        Ok(sound) => assert!(sound.frame_count() > 0),
+        Err(error) => {
+            println!("skipping audio: {error}");
+            std::fs::remove_file(path).unwrap();
+            return;
+        }
+    }
+    let source = AudioSource::new(&manager, "beep", file).unwrap();
+    source.set_volume(0.0);
+    source.play();
+    assert!(source.is_playing());
+    source.stop();
+    let music = MusicPlayer::new(&manager, "music", file).unwrap();
+    assert!((music.get_time_length() - 1.0).abs() < 0.01);
+
+    // The nodes keep the manager, and with it the device, alive.
+    drop((manager, app));
+    source.play();
+    assert!(source.is_playing());
+    std::fs::remove_file(path).unwrap();
+}
+
+fn nodes_can_outlive_the_window() {
+    let app = open();
+    let manager = app.get_manager();
+    let mesh = gen_mesh_cube(1.0, 1.0, 1.0).unwrap();
+    let node = Mesh3D::new(&manager, "node", "cube", mesh, Vector3::default());
+    let spare = gen_mesh_cube(1.0, 1.0, 1.0).unwrap();
+    let shader = load_shader_from_memory(None, None).unwrap();
+    let image = load_image_from_screen().unwrap();
+    let path = std::env::temp_dir().join(format!("beam-rust-tile-{}.png", std::process::id()));
+    assert!(image.export(path.to_str().unwrap()));
+    let tiles = TileMap::new("map", &[[0]], 8, 8, Color::default());
+    assert!(tiles.load_texture(path.to_str().unwrap()));
+    std::fs::remove_file(path).unwrap();
+    drop(app);
+
+    assert_eq!(node.get_bounding_box().max.x, 0.5);
+    assert!(catch_unwind(AssertUnwindSafe(|| node.draw(&manager))).is_err());
+    assert!(catch_unwind(AssertUnwindSafe(|| shader.set_float(0, 1.0))).is_err());
+    assert!(image.pixels().is_ok());
+
+    // Nor do they disturb the next one.
+    let app = open();
+    assert!(app.get_manager().set_asset("old", spare).is_err());
+    drop((tiles, node, shader, manager));
+    drop(app);
+}

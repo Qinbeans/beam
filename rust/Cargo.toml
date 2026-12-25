@@ -1,0 +1,20 @@
+[package]
+name = "beam-engine"
+version = "1.4.1"
+edition = "2024"
+rust-version = "1.85"
+description = "Rust bindings for the beam game engine"
+links = "beam"
+# The build compiles the C++ sources one directory up, which `cargo publish`
+# would leave out. Depend on it by path or git instead.
+publish = false
+
+[lib]
+name = "beam"
+
+[build-dependencies]
+cmake = "0.1.58"
+
+[[example]]
+name = "rust_demo"
+path = "../examples/rust_demo/main.rs"

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Bump the project version in CMakeLists.txt and pyproject.toml in lockstep.
+"""Bump the project version in every file that states it, in lockstep.
 
 CMakeLists.txt's `project(Beam VERSION X.Y.Z ...)` is treated as the source
-of truth; pyproject.toml's `version = "X.Y.Z"` is kept in sync with it.
+of truth; the `version = "X.Y.Z"` of pyproject.toml and rust/Cargo.toml is kept
+in sync with it.
 Prints the new version (e.g. "1.2.0") to stdout.
 """
 
@@ -13,9 +14,10 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CMAKE_FILE = ROOT / "CMakeLists.txt"
 PYPROJECT_FILE = ROOT / "pyproject.toml"
+CARGO_FILE = ROOT / "rust" / "Cargo.toml"
 
 CMAKE_VERSION_RE = re.compile(r"(project\(Beam VERSION )(\d+)\.(\d+)\.(\d+)(\s)")
-PYPROJECT_VERSION_RE = re.compile(r'(?m)(^version = ")(\d+)\.(\d+)\.(\d+)(")')
+TOML_VERSION_RE = re.compile(r'(?m)(^version = ")(\d+)\.(\d+)\.(\d+)(")')
 
 
 def read_current_version() -> tuple[int, int, int]:
@@ -39,7 +41,7 @@ def bump(version: tuple[int, int, int], kind: str) -> tuple[int, int, int]:
 
 
 def write_version(new_version: tuple[int, int, int]) -> None:
-    """Write `new_version` into CMakeLists.txt and pyproject.toml."""
+    """Write `new_version` into CMakeLists.txt, pyproject.toml and Cargo.toml."""
     new_str = "{}.{}.{}".format(*new_version)
 
     cmake_text, n = CMAKE_VERSION_RE.subn(
@@ -49,12 +51,15 @@ def write_version(new_version: tuple[int, int, int]) -> None:
         raise SystemExit("expected exactly one version to update in CMakeLists.txt")
     CMAKE_FILE.write_text(cmake_text)
 
-    pyproject_text, n = PYPROJECT_VERSION_RE.subn(
-        rf"\g<1>{new_str}\g<5>", PYPROJECT_FILE.read_text()
-    )
-    if n != 1:
-        raise SystemExit("expected exactly one version to update in pyproject.toml")
-    PYPROJECT_FILE.write_text(pyproject_text)
+    for toml_file in (PYPROJECT_FILE, CARGO_FILE):
+        toml_text, n = TOML_VERSION_RE.subn(
+            rf"\g<1>{new_str}\g<5>", toml_file.read_text()
+        )
+        if n != 1:
+            raise SystemExit(
+                f"expected exactly one version to update in {toml_file.name}"
+            )
+        toml_file.write_text(toml_text)
 
 
 def main() -> None:
