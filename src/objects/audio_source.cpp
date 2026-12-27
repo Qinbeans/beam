@@ -47,8 +47,13 @@ void AudioSource::unloadVoices() {
 void AudioSource::setVoices(SharedManager manager, int count) {
   stop();
   unloadVoices();
-  for (int i = 0; i < count; i++)
-    voices.push_back({LoadSoundAlias(sound), nullptr});
+  // A sound that did not load has nothing to copy. LoadSoundAlias() does not
+  // check for that, and crashes.
+  for (int i = 0; i < count && sound.stream.buffer; i++) {
+    Sound alias = LoadSoundAlias(sound);
+    if (alias.stream.buffer)
+      voices.push_back({alias, nullptr});
+  }
   if (!voices.empty())
     voiceManager = manager;
   setVolume(volume);

@@ -167,6 +167,21 @@ void placing(const SharedManager &manager, const std::string &file) {
   check(listen().right == 0.0, "silence once everything is gone", 0.0);
 }
 
+/// A file that does not decode leaves a sound with nothing in it, as a missing
+/// audio device does for every file.
+void unloadable(const SharedManager &manager) {
+  auto path = std::filesystem::temp_directory_path() / "beam-placed-junk.wav";
+  SaveFileText(path.string().c_str(), "not a sound");
+  beam::AudioSource source(manager, "junk", path.string());
+  source.setVoices(manager, 2);
+  source.place(1, 0, 0);
+  source.play();
+  source.moveTo(-1, 0, 0);
+  source.stop();
+  check(!source.isPlaying(), "a sound that did not load stays silent", 0.0);
+  std::filesystem::remove(path);
+}
+
 } // namespace
 
 int main() {
@@ -175,6 +190,7 @@ int main() {
   manager->ensureAudioDevice();
   if (!IsAudioDeviceReady())
     return SKIPPED;
+  unloadable(manager);
   AttachAudioMixedProcessor(record);
   for (auto [rate, channels] : {std::pair{22050u, 1u}, {44100u, 2u}, {48000u, 1u}}) {
     std::string file = makeFile(rate, channels);
