@@ -14,6 +14,8 @@ struct Class {
 }
 
 struct Method {
+    /// Replaces the generated one, if there is any.
+    doc: String,
     name: String,
     cpp_name: String,
     args: Vec<(String, String)>,
@@ -97,8 +99,11 @@ fn parse(text: &str) -> Vec<Class> {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        if let Some(rest) = line.strip_prefix("/// ") {
-            doc = rest.to_owned();
+        if let Some(rest) = line.strip_prefix("///") {
+            if !doc.is_empty() {
+                doc.push('\n');
+            }
+            doc.push_str(rest.trim_start());
         } else if let Some(rest) = line.strip_prefix("class ") {
             let (name, parent) = rest.split_once(" : ").expect("class Name : Parent");
             classes.push(Class {
@@ -113,8 +118,9 @@ fn parse(text: &str) -> Vec<Class> {
             if line == "container" {
                 class.container = true;
             } else {
-                let method = parse_method(line)
+                let mut method = parse_method(line)
                     .unwrap_or_else(|| panic!("objects.api:{}: cannot parse {line:?}", index + 1));
+                method.doc = std::mem::take(&mut doc);
                 class.methods.push(method);
             }
         }
@@ -144,6 +150,7 @@ fn parse_method(line: &str) -> Option<Method> {
             .collect::<Option<_>>()?
     };
     Some(Method {
+        doc: String::new(),
         cpp_name: cpp_name.unwrap_or_else(|| camel_case(name)),
         name: name.to_owned(),
         args,
@@ -319,6 +326,7 @@ fn generate_rust(classes: &[Class]) -> String {
 
 fn generate_rust_method(class: &str, method: &Method, externs: &mut String, types: &mut String) {
     let Method {
+        doc: own_doc,
         name,
         cpp_name,
         args,
@@ -411,6 +419,7 @@ fn generate_rust_method(class: &str, method: &Method, externs: &mut String, type
         };
         (doc, format!("{name}({}){ret}", params.join(", ")), body)
     };
+    let doc = if own_doc.is_empty() { &doc } else { own_doc };
     writeln!(
         types,
         "#[doc = {doc:?}]\n#[track_caller]\n#[allow(clippy::too_many_arguments, unused_parens)]\n\

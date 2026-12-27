@@ -11,11 +11,31 @@ Beam is a small C++17 game engine built on top of [raylib](https://www.raylib.co
 - **Game objects** — `Text`, `Button`, `Input`, `Sprite`, `Frame`, and `TileMap` built on a common
   `GameObject` base.
 - **App loop** — `App`/`Manager` wrap raylib's window, input, and asset handling.
+- **Sound** — `AudioSource` for effects and `MusicPlayer` for music. A placed `AudioSource` is
+  binaural: over headphones it comes from a direction and a distance, see
+  [Placed sounds](#placed-sounds).
 - **WebSockets** — `WebSocketClient` (via websocketpp/ASIO) for talking to a server from the game
   loop. See [WEBSOCKET_INTEGRATION.md](WEBSOCKET_INTEGRATION.md).
 - **Python bindings** — the same API exposed as the `beam` package, generated from
   [python/src/bindings.cpp](python/src/bindings.cpp).
 - **Rust bindings** — the same API as the `beam` crate, in [rust/](rust/).
+
+## Placed sounds
+
+`place(right, up, ahead)` puts a sound somewhere around the listener's head, in metres. The rest is
+a model of a head and its ears, so it is meant for headphones.
+
+```rust
+let shot = AudioSource::new(&manager, "shot", "shot.wav")?;
+shot.set_voices(&manager, 8)?;     // up to 8 at once, each from its own place
+shot.set_reference_distance(5.0);  // full loudness up to 5 m, half of it at 10 m
+shot.place(3.0, 0.0, -4.0);        // to the right and behind
+shot.play();
+```
+
+Sounds stay where they started. For one that moves while it plays, or a listener that turns, call
+`move_to` every frame, which takes along everything the source is playing. `unplace` goes back to
+plain stereo. C++ and Python have the same methods.
 
 ## Building the C++ library and examples
 
@@ -34,6 +54,7 @@ Example binaries are written under `build/examples/<name>/`. Build options (set 
 |-------------------------------|---------|-------------------------------------------|
 | `BEAM_BUILD_EXAMPLES`         | `ON`    | Build the executables under `examples/`.   |
 | `BEAM_BUILD_PYTHON_BINDINGS`  | `OFF`   | Build the `_beam` nanobind extension module (requires the `nanobind` Python package). |
+| `BEAM_BUILD_TESTS`            | `OFF`   | Build the C++ tests, to be run with `ctest`. They make no sound. |
 
 ## Python bindings
 
@@ -85,6 +106,7 @@ both the C++ and the Rust side. A new method on such a class is one line there.
 ```
 include/beam/    Public C++ headers (core, objects, scene)
 src/             C++ implementation
+tests/           C++ tests
 python/          nanobind bindings (python/src) and the beam package (python/beam)
 rust/            the Rust crate: objects.api, the C++ shim and the safe API over it
 examples/        basic_game, websocket_example, python_demo, and rust_demo

@@ -1971,7 +1971,7 @@ NB_MODULE(_beam, m) {
       .def(nb::init<SharedManager, const std::string &, const std::string &, float, float,
                      float>(),
            nb::arg("manager"), nb::arg("name"), nb::arg("sound_path"), nb::arg("volume") = 1.0f,
-           nb::arg("pitch") = 1.0f, nb::arg("pan") = 0.5f)
+           nb::arg("pitch") = 1.0f, nb::arg("pan") = 0.0f)
       .def("set_voices", &AudioSource::setVoices, nb::arg("manager"), nb::arg("count"))
       .def("play", &AudioSource::play)
       .def("stop", &AudioSource::stop)
@@ -1984,13 +1984,19 @@ NB_MODULE(_beam, m) {
       .def("get_volume", &AudioSource::getVolume)
       .def("get_pitch", &AudioSource::getPitch)
       .def("get_pan", &AudioSource::getPan)
+      .def("place", &AudioSource::place, nb::arg("right"), nb::arg("up"), nb::arg("ahead"))
+      .def("move_to", &AudioSource::moveTo, nb::arg("right"), nb::arg("up"), nb::arg("ahead"))
+      .def("unplace", &AudioSource::unplace)
+      .def("is_placed", &AudioSource::isPlaced)
+      .def("set_reference_distance", &AudioSource::setReferenceDistance, nb::arg("metres"))
+      .def("get_reference_distance", &AudioSource::getReferenceDistance)
       .def("on_update", &AudioSource::onUpdate, nb::arg("callback"));
 
   nb::class_<MusicPlayer, GameObject>(m, "MusicPlayer")
       .def(nb::init<SharedManager, const std::string &, const std::string &, bool, float, float,
                      float>(),
            nb::arg("manager"), nb::arg("name"), nb::arg("music_path"), nb::arg("looping") = true,
-           nb::arg("volume") = 1.0f, nb::arg("pitch") = 1.0f, nb::arg("pan") = 0.5f)
+           nb::arg("volume") = 1.0f, nb::arg("pitch") = 1.0f, nb::arg("pan") = 0.0f)
       .def("play", &MusicPlayer::play)
       .def("stop", &MusicPlayer::stop)
       .def("pause", &MusicPlayer::pause)
