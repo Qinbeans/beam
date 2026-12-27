@@ -68,6 +68,7 @@ fn window() {
     textures_and_depth();
     virtual_size();
     mouse_and_window();
+    graphics_card();
     assets();
     audio();
     nodes_can_outlive_the_window();
@@ -471,6 +472,21 @@ fn mouse_and_window() {
     // Nothing of it is left for the next window.
     let app = open();
     assert!(!app.get_manager().is_mouse_captured());
+}
+
+fn graphics_card() {
+    let app = open();
+    let manager = app.get_manager();
+    let ask = || {
+        [
+            manager.get_graphics_card_name(),
+            manager.get_graphics_vendor(),
+            manager.get_opengl_version(),
+        ]
+    };
+    assert!(ask().iter().all(|text| !text.is_empty()), "{:?}", ask());
+    drop(app);
+    assert_eq!(ask(), ["", "", ""]);
 }
 
 fn assets() {

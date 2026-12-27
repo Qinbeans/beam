@@ -72,6 +72,12 @@ bool isBorderless();
 void setFullscreen(bool fullscreen);
 bool isFullscreen();
 
+/// @brief The graphics card, its vendor and the OpenGL version, as the driver
+/// words them, for logs and crash reports. Empty without a window.
+std::string graphicsCardName();
+std::string graphicsVendor();
+std::string openGLVersion();
+
 // -- for App --
 
 /// @brief Follow the window's size and focus. Before the frame's update.

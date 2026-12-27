@@ -855,6 +855,17 @@ bool beam_manager_is_window_focused(const SharedManager *) { return windowUsable
 bool beam_manager_is_borderless(const SharedManager *) { return windowUsable() && beam::screen::isBorderless(); }
 bool beam_manager_is_fullscreen(const SharedManager *) { return windowUsable() && beam::screen::isFullscreen(); }
 
+// Empty without a window, or off its thread.
+std::string *beam_manager_get_graphics_card_name(const SharedManager *self) {
+  return new std::string(windowUsable() ? (*self)->getGraphicsCardName() : "");
+}
+std::string *beam_manager_get_graphics_vendor(const SharedManager *self) {
+  return new std::string(windowUsable() ? (*self)->getGraphicsVendor() : "");
+}
+std::string *beam_manager_get_opengl_version(const SharedManager *self) {
+  return new std::string(windowUsable() ? (*self)->getOpenGLVersion() : "");
+}
+
 bool beam_manager_set_mouse_captured(const SharedManager *self, bool captured) {
   return guard([&] { requireWindow(); (*self)->setMouseCaptured(captured); });
 }

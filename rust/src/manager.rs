@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 use std::ops::Deref;
 
 use crate::assets::{Asset, RawShader, Shader};
-use crate::ffi::{Error, ManagerPtr, Str, attempt, check, try_fetch};
+use crate::ffi::{CppString, Error, ManagerPtr, Str, attempt, check, take_string, try_fetch};
 use crate::types::{Color, Vector2};
 
 macro_rules! manager_functions {
@@ -26,6 +26,9 @@ unsafe extern "C" {
     fn beam_manager_has_asset(this: *const ManagerPtr, name: Str) -> bool;
     fn beam_manager_remove_asset(this: *const ManagerPtr, name: Str) -> bool;
     fn beam_manager_get_char_pressed(this: *const ManagerPtr) -> i32;
+    fn beam_manager_get_graphics_card_name(this: *const ManagerPtr) -> *mut CppString;
+    fn beam_manager_get_graphics_vendor(this: *const ManagerPtr) -> *mut CppString;
+    fn beam_manager_get_opengl_version(this: *const ManagerPtr) -> *mut CppString;
     fn beam_manager_set_mouse_captured(this: *const ManagerPtr, captured: bool) -> bool;
     fn beam_manager_set_borderless(this: *const ManagerPtr, borderless: bool) -> bool;
     fn beam_manager_set_fullscreen(this: *const ManagerPtr, fullscreen: bool) -> bool;
@@ -100,6 +103,20 @@ impl Manager {
 
     pub(crate) fn raw(&self) -> *const ManagerPtr {
         self.0
+    }
+
+    /// The graphics card's name as the driver words it, for logs and crash
+    /// reports. Empty once the window is closed, as are the two below.
+    pub fn get_graphics_card_name(&self) -> String {
+        unsafe { take_string(beam_manager_get_graphics_card_name(self.0)) }
+    }
+
+    pub fn get_graphics_vendor(&self) -> String {
+        unsafe { take_string(beam_manager_get_graphics_vendor(self.0)) }
+    }
+
+    pub fn get_opengl_version(&self) -> String {
+        unsafe { take_string(beam_manager_get_opengl_version(self.0)) }
     }
 
     /// Hides the mouse pointer and keeps it in the window, to look around with

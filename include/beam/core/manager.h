@@ -205,6 +205,11 @@ public:
   void setFullscreen(bool fullscreen) { screen::setFullscreen(fullscreen); }
   bool isFullscreen() const { return screen::isFullscreen(); }
 
+  // Empty without a window.
+  std::string getGraphicsCardName() const { return screen::graphicsCardName(); }
+  std::string getGraphicsVendor() const { return screen::graphicsVendor(); }
+  std::string getOpenGLVersion() const { return screen::openGLVersion(); }
+
   // Input handling methods
   int getKeyPressed() const { return GetKeyPressed(); }
   char getCharPressed() const { return GetCharPressed(); }
