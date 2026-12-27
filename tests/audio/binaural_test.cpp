@@ -327,6 +327,55 @@ void threads() {
         loudest);
 }
 
+/// What the two ears get of the same noise from five directions, as a table.
+void directions() {
+  struct Direction {
+    const char *name;
+    Placement place;
+  };
+  constexpr float BANDS[][2] = {{100, 800}, {800, 3000}, {3000, 8000},
+                                {8000, 16000}};
+  std::printf("      at 1 m, against what went in: ms the left ear is later, "
+              "then dB left/right\n"
+              "             lag     level       0.1-0.8 kHz  0.8-3 kHz    "
+              "3-8 kHz      8-16 kHz     peak\n");
+  auto dry = renderAt({0, 0, 1}, 4096, impulse()); // for its length
+  std::vector<float> pulse(dry.left.size());
+  pulse[0] = 1.0f;
+  double most = 0.0;
+  for (Direction d : {Direction{"front", {0, 0, 1}}, {"back", {0, 0, -1}},
+                      {"left", {-1, 0, 0}}, {"right", {1, 0, 0}},
+                      {"above", {0, 1, 0}}}) {
+    Ears heard = renderAt(d.place, 48000, noise());
+    Ears response = renderAt(d.place, 4096, impulse());
+    Signal source = noise();
+    std::vector<float> went(48000);
+    for (size_t i = 0; i < went.size(); i++)
+      went[i] = source(i);
+    // The most an ear gets of any signal of full scale: the sum of the
+    // magnitudes of its response to an impulse.
+    double peak = 0.0;
+    for (auto *ear : {&response.left, &response.right}) {
+      double sum = 0.0;
+      for (float sample : *ear)
+        sum += std::abs(sample);
+      peak = std::max(peak, sum);
+    }
+    most = std::max(most, peak);
+    std::printf("      %-5s %6.3f  %5.1f/%5.1f", d.name,
+                leftLag(heard) * 1000.0,
+                decibels(energy(heard.left) / energy(went)),
+                decibels(energy(heard.right) / energy(went)));
+    for (auto &b : BANDS) {
+      double whole = band(pulse, b[0], b[1]);
+      std::printf("  %5.1f/%5.1f", decibels(band(response.left, b[0], b[1]) / whole),
+                  decibels(band(response.right, b[0], b[1]) / whole));
+    }
+    std::printf("  %5.2f\n", peak);
+  }
+  check(most < 2.5, "no signal gets louder at an ear than this, times", most);
+}
+
 void cost() {
   Binaural binaural(RATE);
   std::vector<float> frames(2 * 480, 0.1f);
@@ -356,6 +405,7 @@ int main() {
   restarting();
   nonsense();
   threads();
+  directions();
   cost();
   std::printf("%d failed\n", failures);
   return failures != 0;

@@ -777,10 +777,13 @@ class AudioSource : GameObject
   /// [`move_to`](Self::move_to) for a sound that moves, or a listener that turns,
   /// while it plays.
   ///
-  /// Straight ahead and up to the reference distance away it is as loud as an
-  /// unplaced sound with its pan in the middle. Volume and pitch work as ever, the
-  /// pan has no effect. A placed source plays on voices of its own: without any it
-  /// gets one with the next `play`, and keeps it.
+  /// Straight ahead and up to the reference distance away its lows are as loud as
+  /// those of an unplaced sound with its pan in the middle, and its highs a few dB
+  /// softer, as the outer ear shapes them. To one side the highs at the near ear are
+  /// up to 6 dB louder, so leave very loud files some headroom. Stereo files are
+  /// mixed to mono first. Volume and pitch work as ever, the pan has no effect. A
+  /// placed source plays on voices of its own: without any it gets one with the
+  /// next `play`, and keeps it.
   place(right: f32, up: f32, ahead: f32)
   /// Like [`place`](Self::place), but takes along everything of this source that is
   /// playing from a place. Made to be called every frame: it glides there without a

@@ -129,9 +129,11 @@ public:
    * play, place elsewhere, play again. Use moveTo() for a sound that moves, or a
    * listener that turns, while it plays.
    *
-   * Straight ahead and up to the reference distance away it is as loud as an
-   * unplaced sound with its pan in the middle. Stereo files are mixed to mono
-   * first.
+   * Straight ahead and up to the reference distance away its lows are as loud
+   * as those of an unplaced sound with its pan in the middle, and its highs a
+   * few dB softer, as the outer ear shapes them. To one side the highs at the
+   * near ear are up to 6 dB louder, so leave very loud files some headroom.
+   * Stereo files are mixed to mono first.
    *
    * A placed source plays on voices of its own. Without any it gets one with
    * the next play(), as from setVoices(manager, 1), and keeps it.
