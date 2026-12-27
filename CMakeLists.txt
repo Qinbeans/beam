@@ -139,6 +139,11 @@ set(BEAM_CORE_SOURCES
     src/core/raygui_impl.cpp
 )
 
+set(BEAM_AUDIO_SOURCES
+    src/audio/binaural.cpp
+    src/audio/placed_voice.cpp
+)
+
 set(BEAM_SCENE_SOURCES
     src/scene/scene.cpp
     src/scene/scene_manager.cpp
@@ -193,6 +198,7 @@ set(BEAM_OBJECTS_SOURCES
 # Create library
 add_library(beam
     ${BEAM_CORE_SOURCES}
+    ${BEAM_AUDIO_SOURCES}
     ${BEAM_SCENE_SOURCES}
     ${BEAM_OBJECTS_SOURCES}
 )
@@ -272,6 +278,20 @@ if(BEAM_BUILD_EXAMPLES)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/examples/CMakeLists.txt")
         add_subdirectory(examples)
     endif()
+endif()
+
+# Tests. None of them needs a window or makes a sound.
+option(BEAM_BUILD_TESTS "Build the C++ tests, to be run with ctest" OFF)
+if(BEAM_BUILD_TESTS)
+    enable_testing()
+    foreach(test binaural placed_source)
+        add_executable(${test}_test tests/audio/${test}_test.cpp)
+        target_include_directories(${test}_test PRIVATE src)
+        target_link_libraries(${test}_test PRIVATE beam)
+        add_test(NAME ${test} COMMAND ${test}_test)
+        # What a test returns if there is no audio device for it.
+        set_tests_properties(${test} PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+    endforeach()
 endif()
 
 # Python bindings (nanobind)

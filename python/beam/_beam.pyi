@@ -3181,6 +3181,31 @@ class AudioSource(GameObject):
     def get_pan(self) -> float:
         """Return the pan."""
         ...
+    def place(self, right: float, up: float, ahead: float) -> None:
+        """Let the next plays come from a place, in metres from the listener.
+
+        This is for headphones. What is already playing stays where it started,
+        so with several voices one source can be heard from several places.
+        """
+        ...
+    def move_to(self, right: float, up: float, ahead: float) -> None:
+        """Like `place`, but take along what is playing from a place."""
+        ...
+    def unplace(self) -> None:
+        """Let the next plays be plain stereo again, with the pan."""
+        ...
+    def is_placed(self) -> bool:
+        """Return True if the next play comes from a place."""
+        ...
+    def set_reference_distance(self, metres: float) -> None:
+        """Set up to which distance a placed sound has its full loudness.
+
+        It is 1 by default. Beyond, the loudness halves with every doubling.
+        """
+        ...
+    def get_reference_distance(self) -> float:
+        """Return up to which distance a placed sound has its full loudness."""
+        ...
     def on_update(
         self, callback: Callable[[float, AudioSource, Manager], None]
     ) -> None:

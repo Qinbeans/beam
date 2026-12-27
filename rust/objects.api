@@ -10,6 +10,8 @@
 #     name(event)             callback registration: FnMut(&Self, &Manager)
 #     name(update)            ... FnMut(f32, &Self, &Manager)
 #     name(button)            ... FnMut(&Self, &Manager, i32)
+#     /// text                before a method: its documentation, if the name is not
+#                             enough
 #
 # Anything needing more than that is written by hand in shim.cpp and objects.rs.
 
@@ -760,10 +762,42 @@ class AudioSource : GameObject
   is_playing() -> bool
   set_volume(volume: f32)
   set_pitch(pitch: f32)
+  /// Sets the stereo pan: -1 is left, 0 the middle and the default, 1 right.
   set_pan(pan: f32)
   get_volume() -> f32
   get_pitch() -> f32
   get_pan() -> f32
+  /// Lets the next plays come from a place, given in metres to the right of, above
+  /// and ahead of the listener's head (negative: left, below, behind). This is for
+  /// headphones.
+  ///
+  /// What is already playing stays where it started, so with several voices (see
+  /// [`set_voices`](Self::set_voices)) one source can be heard from several places
+  /// at once: place, play, place elsewhere, play again. Use
+  /// [`move_to`](Self::move_to) for a sound that moves, or a listener that turns,
+  /// while it plays.
+  ///
+  /// Straight ahead and up to the reference distance away it is as loud as an
+  /// unplaced sound with its pan in the middle. Volume and pitch work as ever, the
+  /// pan has no effect. A placed source plays on voices of its own: without any it
+  /// gets one with the next `play`, and keeps it.
+  place(right: f32, up: f32, ahead: f32)
+  /// Like [`place`](Self::place), but takes along everything of this source that is
+  /// playing from a place. Made to be called every frame: it glides there without a
+  /// click.
+  move_to(right: f32, up: f32, ahead: f32)
+  /// Lets the next plays be plain stereo again, with the pan. What is already
+  /// playing stays where it is.
+  unplace()
+  /// Whether the next play comes from a place.
+  is_placed() -> bool
+  /// Sets the distance in metres up to which a placed sound has its full loudness,
+  /// 1 by default. From there on it halves with every doubling of the distance.
+  /// Give loud things more. Counts from the next `play` or
+  /// [`move_to`](Self::move_to).
+  set_reference_distance(metres: f32)
+  /// The distance up to which a placed sound has its full loudness.
+  get_reference_distance() -> f32
   on_update(update)
 
 /// Streamed music.
@@ -777,6 +811,7 @@ class MusicPlayer : GameObject
   is_looping() -> bool
   set_volume(volume: f32)
   set_pitch(pitch: f32)
+  /// Sets the stereo pan: -1 is left, 0 the middle and the default, 1 right.
   set_pan(pan: f32)
   get_volume() -> f32
   get_pitch() -> f32
