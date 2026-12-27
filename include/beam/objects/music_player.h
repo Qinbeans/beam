@@ -46,11 +46,11 @@ public:
    * @param looping Whether playback should loop (sets Music::looping).
    * @param volume Initial volume (1.0 is max level).
    * @param pitch Initial pitch (1.0 is base level).
-   * @param pan Initial stereo pan (0.5 is center).
+   * @param pan Initial stereo pan (-1.0 is left, 0.0 center, 1.0 right).
    */
   MusicPlayer(SharedManager manager, const std::string &name,
               const std::string &musicPath, bool looping = true,
-              float volume = 1.0f, float pitch = 1.0f, float pan = 0.5f);
+              float volume = 1.0f, float pitch = 1.0f, float pan = 0.0f);
 
   /// @brief While playing, pump raylib's streaming buffers via
   /// UpdateMusicStream(), then invoke the update callback, if any.
@@ -76,7 +76,7 @@ public:
   void setVolume(float volume);
   /// @brief Set the playback pitch (1.0 is base level).
   void setPitch(float pitch);
-  /// @brief Set the stereo pan (0.5 is center).
+  /// @brief Set the stereo pan (-1.0 is left, 0.0 center, 1.0 right).
   void setPan(float pan);
 
   /// @brief Get the current playback volume.

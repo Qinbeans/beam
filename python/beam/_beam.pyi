@@ -3138,7 +3138,7 @@ class AudioSource(GameObject):
         sound_path: str,
         volume: float = 1.0,
         pitch: float = 1.0,
-        pan: float = 0.5,
+        pan: float = 0.0,
     ) -> None:
         """Construct a new `AudioSource`."""
         ...
@@ -3170,7 +3170,7 @@ class AudioSource(GameObject):
         """Set the pitch."""
         ...
     def set_pan(self, pan: float) -> None:
-        """Set the pan."""
+        """Set the pan: -1 is left, 0 the middle, 1 right."""
         ...
     def get_volume(self) -> float:
         """Return the volume."""
@@ -3197,7 +3197,7 @@ class MusicPlayer(GameObject):
         looping: bool = True,
         volume: float = 1.0,
         pitch: float = 1.0,
-        pan: float = 0.5,
+        pan: float = 0.0,
     ) -> None:
         """Construct a new `MusicPlayer`."""
         ...
@@ -3229,7 +3229,7 @@ class MusicPlayer(GameObject):
         """Set the pitch."""
         ...
     def set_pan(self, pan: float) -> None:
-        """Set the pan."""
+        """Set the pan: -1 is left, 0 the middle, 1 right."""
         ...
     def get_volume(self) -> float:
         """Return the volume."""
