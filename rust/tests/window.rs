@@ -588,6 +588,21 @@ fn audio() {
     assert!(source.is_playing() && !other.is_playing());
     source.stop();
     assert!(!source.is_playing());
+    // Placed, it plays on a voice of its own, even without being given any.
+    assert_eq!((source.get_pan(), source.is_placed()), (0.0, false));
+    source.set_voices(&manager, 0).unwrap();
+    source.place(1.0, 0.0, 0.0);
+    source.play();
+    other.stop();
+    assert!(source.is_playing() && source.is_placed());
+    source.move_to(0.0, f32::NAN, -1.0);
+    source.set_reference_distance(5.0);
+    assert_eq!(source.get_reference_distance(), 5.0);
+    source.unplace();
+    source.play();
+    assert!(source.is_playing() && !source.is_placed());
+    source.place(0.0, 0.0, 0.0);
+    source.play();
     let music = MusicPlayer::new(&manager, "music", file).unwrap();
     assert!((music.get_time_length() - 1.0).abs() < 0.01);
 
