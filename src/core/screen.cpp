@@ -80,6 +80,21 @@ void unloadTexture() {
   state.texture = {};
 }
 
+// glGetString through raylib's loader; `name` is a GL enum. raylib exposes
+// neither the function nor the enums.
+std::string glText(unsigned int name) {
+#if defined(_WIN32)
+  using GetString = const unsigned char *(__stdcall *)(unsigned int);
+#else
+  using GetString = const unsigned char *(*)(unsigned int);
+#endif
+  if (!IsWindowReady())
+    return {}; // no GL context, and before the first window no loader either
+  auto getString = reinterpret_cast<GetString>(rlGetProcAddress("glGetString"));
+  const unsigned char *text = getString ? getString(name) : nullptr;
+  return text ? reinterpret_cast<const char *>(text) : "";
+}
+
 void takeScreenshot() {
   std::string path = std::exchange(state.screenshot, {});
   rlDrawRenderBatchActive();
@@ -163,6 +178,10 @@ void setFullscreen(bool fullscreen) {
 }
 
 bool isFullscreen() { return IsWindowFullscreen(); }
+
+std::string graphicsCardName() { return glText(0x1F01); } // GL_RENDERER
+std::string graphicsVendor() { return glText(0x1F00); }   // GL_VENDOR
+std::string openGLVersion() { return glText(0x1F02); }    // GL_VERSION
 
 void beginFrame() {
   // Left over from a frame that an exception cut short.
