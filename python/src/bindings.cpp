@@ -498,7 +498,7 @@ NB_MODULE(_beam, m) {
   // a draw callback: by the time a scene's update runs the last frame has been
   // presented and the buffer it was drawn into is gone. It reads the GL
   // framebuffer directly, so it works where the desktop forbids screenshots.
-  m.def("load_image_from_screen", []() { return ImageHandle(LoadImageFromScreen()); });
+  m.def("load_image_from_screen", []() { return ImageHandle(screen::capture()); });
 
   m.def(
       "load_shader",
@@ -810,10 +810,31 @@ NB_MODULE(_beam, m) {
       .def("get_window_height", &Manager::getWindowHeight)
       .def("get_fps", &Manager::getFPS)
       .def("is_window_resized", &Manager::isWindowResized)
+      .def("is_window_focused", &Manager::isWindowFocused)
+      .def("set_virtual_size", &Manager::setVirtualSize, nb::arg("width"), nb::arg("height"))
+      .def(
+          "set_screen_shader",
+          // As a shared_ptr, so the engine keeps the program alive. The Manager's
+          // Python object cannot: it may well be gone after this call.
+          [](Manager &self, std::shared_ptr<ShaderHandle> shader) {
+            Shader data = shader->data;
+            self.setScreenShader(data, std::move(shader));
+          },
+          nb::arg("shader"))
+      .def("reset_screen_shader", &Manager::resetScreenShader)
+      .def("save_screenshot", &Manager::saveScreenshot, nb::arg("path"))
+      .def("set_borderless", &Manager::setBorderless, nb::arg("borderless"))
+      .def("is_borderless", &Manager::isBorderless)
+      .def("set_fullscreen", &Manager::setFullscreen, nb::arg("fullscreen"))
+      .def("is_fullscreen", &Manager::isFullscreen)
       .def("get_key_pressed", &Manager::getKeyPressed)
       .def("get_char_pressed", &Manager::getCharPressed)
       .def("get_mouse_x", &Manager::getMouseX)
       .def("get_mouse_y", &Manager::getMouseY)
+      .def("set_mouse_captured", &Manager::setMouseCaptured, nb::arg("captured"))
+      .def("is_mouse_captured", &Manager::isMouseCaptured)
+      .def("get_mouse_delta", &Manager::getMouseDelta)
+      .def("get_mouse_wheel", &Manager::getMouseWheel)
       .def("is_mouse_button_down", &Manager::isMouseButtonDown, nb::arg("button"))
       .def("is_mouse_button_pressed", &Manager::isMouseButtonPressed, nb::arg("button"))
       .def("is_mouse_button_released", &Manager::isMouseButtonReleased, nb::arg("button"))
@@ -1814,6 +1835,11 @@ NB_MODULE(_beam, m) {
           [](Mesh3D &self) {
             self.setShader(Shader{rlGetShaderIdDefault(), rlGetShaderLocsDefault()});
           })
+      .def(
+          "set_texture",
+          [](Mesh3D &self, TextureHandle &texture) { self.setTexture(texture.data); },
+          nb::keep_alive<1, 2>(), nb::arg("texture"))
+      .def("reset_texture", [](Mesh3D &self) { self.setTexture({}); })
       .def("set_wireframe", &Mesh3D::setWireframe, nb::arg("wireframe"))
       .def("is_wireframe", &Mesh3D::isWireframe)
       .def("on_update", &Mesh3D::onUpdate, nb::arg("callback"))
@@ -1891,6 +1917,7 @@ NB_MODULE(_beam, m) {
       .def("set_fovy", &beam::Camera3D::setFovy, nb::arg("fovy"))
       .def("set_projection", &beam::Camera3D::setProjection, nb::arg("projection"))
       .def("set_mode", &beam::Camera3D::setMode, nb::arg("mode"))
+      .def("set_clear_depth", &beam::Camera3D::setClearDepth, nb::arg("clear"))
       .def("get_position", &beam::Camera3D::getPosition)
       .def("get_target", &beam::Camera3D::getTarget)
       .def("get_up", &beam::Camera3D::getUp)
@@ -1942,6 +1969,7 @@ NB_MODULE(_beam, m) {
                      float>(),
            nb::arg("manager"), nb::arg("name"), nb::arg("sound_path"), nb::arg("volume") = 1.0f,
            nb::arg("pitch") = 1.0f, nb::arg("pan") = 0.5f)
+      .def("set_voices", &AudioSource::setVoices, nb::arg("manager"), nb::arg("count"))
       .def("play", &AudioSource::play)
       .def("stop", &AudioSource::stop)
       .def("pause", &AudioSource::pause)

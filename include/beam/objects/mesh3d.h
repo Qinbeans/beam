@@ -24,6 +24,7 @@ class Mesh3D : public Object3D {
 private:
   Mesh mesh;
   Material material;
+  Texture2D texture{}; // id 0: whatever the material has
   bool wireframe;
 
   std::function<void(float, Mesh3D *, SharedManager)> updateCallback;
@@ -104,6 +105,15 @@ public:
    * Pass the default shader (`rlGetShaderDefault()`) to go back.
    */
   void setShader(Shader shader);
+
+  /**
+   * @brief Draw with `texture`, placed by the mesh's texcoords and multiplied
+   * with the tint and vertex colours. A custom shader sees it as `texture0`.
+   *
+   * On this object alone, like setShader(), and the caller keeps it alive the
+   * same way. Pass `{}` to go back to none.
+   */
+  void setTexture(Texture2D texture);
   /// @brief Whether wireframe rendering is enabled.
   bool isWireframe() const;
 

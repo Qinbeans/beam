@@ -46,6 +46,8 @@ private:
   bool holes = false;
   void compact();
 
+  bool clearsDepth = false;
+
   std::function<void(float, Camera3D *, SharedManager)> updateCallback;
   std::function<void(Camera3D *, SharedManager)> drawCallback;
 
@@ -141,6 +143,15 @@ public:
   void setProjection(int);
   /// @brief Set the raylib CameraMode driving automatic updates.
   void setMode(int);
+
+  /**
+   * @brief Forget the depth of everything drawn earlier in the frame, so that
+   * this camera's children always end up in front of it.
+   *
+   * For a second camera drawn after the world's: what the player holds is then
+   * never cut off by a wall they stand against. Off by default.
+   */
+  void setClearDepth(bool clear);
 
   /// @brief Get the camera's world-space position (eye).
   Vector3 getPosition() const;

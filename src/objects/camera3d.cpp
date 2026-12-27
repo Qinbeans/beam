@@ -1,5 +1,7 @@
 #include "beam/objects/camera3d.h"
 
+#include "beam/core/screen.h"
+#include "rlgl.h"
 #include <algorithm>
 
 namespace beam {
@@ -75,6 +77,12 @@ void Camera3D::draw(SharedManager manager) {
     return;
 
   BeginMode3D(camera);
+  if (clearsDepth) {
+    // rlgl only clears depth together with colour, so mask the colour off.
+    rlColorMask(false, false, false, false);
+    rlClearScreenBuffers();
+    rlColorMask(true, true, true, true);
+  }
   ++walking;
   for (auto &child : buffer) {
     if (child)
@@ -99,6 +107,8 @@ void Camera3D::setFovy(float fovy) { camera.fovy = fovy; }
 
 void Camera3D::setProjection(int projection) { camera.projection = projection; }
 
+void Camera3D::setClearDepth(bool clear) { clearsDepth = clear; }
+
 void Camera3D::setMode(int mode) { this->mode = mode; }
 
 Vector3 Camera3D::getPosition() const { return camera.position; }
@@ -116,11 +126,11 @@ int Camera3D::getMode() const { return mode; }
 Matrix Camera3D::getViewMatrix() const { return GetCameraMatrix(camera); }
 
 Vector2 Camera3D::worldToScreen(Vector3 point) const {
-  return GetWorldToScreen(point, camera);
+  return GetWorldToScreenEx(point, camera, screen::width(), screen::height());
 }
 
 Ray Camera3D::screenToWorldRay(Vector2 point) const {
-  return GetScreenToWorldRay(point, camera);
+  return GetScreenToWorldRayEx(point, camera, screen::width(), screen::height());
 }
 
 void Camera3D::onUpdate(

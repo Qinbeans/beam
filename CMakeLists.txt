@@ -134,6 +134,7 @@ set(BEAM_CORE_SOURCES
     src/core/event.cpp
     src/core/app.cpp
     src/core/logger.cpp
+    src/core/screen.cpp
     src/core/websocket_client.cpp
     src/core/raygui_impl.cpp
 )

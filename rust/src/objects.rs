@@ -61,6 +61,14 @@ unsafe extern "C" {
         mesh: *mut RawMesh,
     ) -> bool;
     fn beam_Mesh3D_use_mesh(this: *const NodePtr, manager: *const ManagerPtr, key: Str) -> bool;
+    fn beam_Mesh3D_set_texture(this: *const NodePtr, manager: *const ManagerPtr, name: Str)
+    -> bool;
+    fn beam_Mesh3D_reset_texture(this: *const NodePtr);
+    fn beam_AudioSource_set_voices(
+        this: *const NodePtr,
+        manager: *const ManagerPtr,
+        count: i32,
+    ) -> bool;
     fn beam_Mesh3D_set_shader(this: *const NodePtr, shader: *const RawShader) -> bool;
     fn beam_Model3D_new(
         manager: *const ManagerPtr,
@@ -235,6 +243,17 @@ impl Mesh3D {
         check(unsafe { beam_Mesh3D_set_shader(self.raw(), shader.raw()) });
     }
 
+    /// Draws this node, and no other that shares its mesh, with the texture the
+    /// manager holds under `name`, placed by the mesh's texcoords. A custom
+    /// shader sees it as `texture0`. Fails if there is no such texture.
+    pub fn set_texture(&self, manager: &Manager, name: &str) -> Result<(), Error> {
+        attempt(unsafe { beam_Mesh3D_set_texture(self.raw(), manager.raw(), Str::new(name)) })
+    }
+
+    pub fn reset_texture(&self) {
+        unsafe { beam_Mesh3D_reset_texture(self.raw()) }
+    }
+
     /// Goes back to raylib's default shader.
     #[track_caller]
     pub fn reset_shader(&self) {
@@ -281,6 +300,16 @@ impl AudioSource {
             try_fetch(|out| beam_AudioSource_new(manager.raw(), name, path, out))
                 .map(|raw| Self::from_raw(raw))
         }
+    }
+
+    /// Lets up to `count` plays overlap, instead of each cutting off the last:
+    /// gunshots, footsteps. Past that, the oldest is cut off.
+    ///
+    /// This also stops sharing playback with other sources of the same file,
+    /// which otherwise restart each other and share one volume, pitch and pan.
+    /// 0 goes back to that. Fails if `manager` is not the one it was made with.
+    pub fn set_voices(&self, manager: &Manager, count: i32) -> Result<(), Error> {
+        attempt(unsafe { beam_AudioSource_set_voices(self.raw(), manager.raw(), count) })
     }
 }
 

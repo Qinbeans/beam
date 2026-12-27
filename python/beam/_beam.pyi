@@ -441,6 +441,41 @@ class Manager:
     def is_window_resized(self) -> bool:
         """Return whether the window was resized this frame."""
         ...
+    def is_window_focused(self) -> bool:
+        """Return whether the window has the keyboard focus."""
+        ...
+    def set_virtual_size(self, width: int, height: int) -> None:
+        """Draw at this small size and scale it up to the window, unsmoothed.
+
+        Positions, the mouse and `get_screen_width` are in its pixels from then
+        on. A width of 0 follows the shape of the window; any other gets black
+        bars where the shapes differ. A height of 0 turns it off.
+        """
+        ...
+    def set_screen_shader(self, shader: Shader) -> None:
+        """Scale the small picture up through `shader`, which is kept alive.
+
+        Does nothing without a virtual size.
+        """
+        ...
+    def reset_screen_shader(self) -> None:
+        """Go back to scaling the picture up as it is."""
+        ...
+    def save_screenshot(self, path: str) -> None:
+        """Save the next finished frame, with everything drawn on it."""
+        ...
+    def set_borderless(self, borderless: bool) -> None:
+        """Cover the monitor with a borderless window, or go back."""
+        ...
+    def is_borderless(self) -> bool:
+        """Return whether the window is borderless fullscreen."""
+        ...
+    def set_fullscreen(self, fullscreen: bool) -> None:
+        """Take the monitor over (exclusive fullscreen), or go back."""
+        ...
+    def is_fullscreen(self) -> bool:
+        """Return whether the window is in exclusive fullscreen."""
+        ...
     def get_key_pressed(self) -> int:
         """Return the key code of the last key pressed this frame, or 0 if none."""
         ...
@@ -452,6 +487,21 @@ class Manager:
         ...
     def get_mouse_y(self) -> int:
         """Return the mouse cursor's Y position in window coordinates."""
+        ...
+    def set_mouse_captured(self, captured: bool) -> None:
+        """Hide the pointer and keep it in the window, or release it."""
+        ...
+    def is_mouse_captured(self) -> bool:
+        """Return whether the mouse is captured."""
+        ...
+    def get_mouse_delta(self) -> Vector2:
+        """Return the mouse movement since the last frame, in window pixels.
+
+        Zero while the window is not focused.
+        """
+        ...
+    def get_mouse_wheel(self) -> float:
+        """Return the notches turned; positive is away from the user."""
         ...
     def is_mouse_button_down(self, button: int) -> bool:
         """Return whether `button` is currently held down."""
@@ -2816,6 +2866,12 @@ class Mesh3D(Object3D):
     def reset_shader(self) -> None:
         """Go back to raylib's default shader."""
         ...
+    def set_texture(self, texture: Texture) -> None:
+        """Draw this node with `texture`, placed by the mesh's texcoords."""
+        ...
+    def reset_texture(self) -> None:
+        """Go back to drawing without a texture."""
+        ...
     def set_wireframe(self, wireframe: bool) -> None:
         """Set the wireframe."""
         ...
@@ -2971,6 +3027,9 @@ class Camera3D(GameObject):
     def set_mode(self, mode: int) -> None:
         """Set the mode."""
         ...
+    def set_clear_depth(self, clear: bool) -> None:
+        """Draw in front of everything drawn earlier in the frame."""
+        ...
     def get_position(self) -> Vector3:
         """Return the position."""
         ...
@@ -3082,6 +3141,12 @@ class AudioSource(GameObject):
         pan: float = 0.5,
     ) -> None:
         """Construct a new `AudioSource`."""
+        ...
+    def set_voices(self, manager: Manager, count: int) -> None:
+        """Let up to `count` plays overlap, apart from other sources of the file.
+
+        0 goes back to sharing playback with them.
+        """
         ...
     def play(self) -> None:
         """Start playback from the beginning."""

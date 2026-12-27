@@ -1,12 +1,14 @@
 #pragma once
 
 #include "beam/core/asset.h"
+#include "beam/core/screen.h"
 #include <any>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
+#include <utility>
 
 namespace beam {
 
@@ -180,18 +182,39 @@ public:
   void setBackgroundColor(Color color) { bg = color; }
   Color getBackgroundColor() const { return bg; }
 
-  int getScreenWidth() const { return GetScreenWidth(); }
-  int getScreenHeight() const { return GetScreenHeight(); }
+  // The size of what is drawn to, which is the virtual size if one is set.
+  int getScreenWidth() const { return screen::width(); }
+  int getScreenHeight() const { return screen::height(); }
   int getWindowWidth() const { return GetRenderWidth(); }
   int getWindowHeight() const { return GetRenderHeight(); }
   int getFPS() const { return GetFPS(); }
   bool isWindowResized() const { return IsWindowResized(); }
+  bool isWindowFocused() const { return IsWindowFocused(); }
+
+  // The picture and the window; see screen.h for all of these.
+  void setVirtualSize(int width, int height) {
+    screen::setVirtualSize(width, height);
+  }
+  void setScreenShader(Shader shader, std::shared_ptr<void> keep = nullptr) {
+    screen::setShader(shader, std::move(keep));
+  }
+  void resetScreenShader() { screen::resetShader(); }
+  void saveScreenshot(const std::string &path) { screen::saveScreenshot(path); }
+  void setBorderless(bool borderless) { screen::setBorderless(borderless); }
+  bool isBorderless() const { return screen::isBorderless(); }
+  void setFullscreen(bool fullscreen) { screen::setFullscreen(fullscreen); }
+  bool isFullscreen() const { return screen::isFullscreen(); }
 
   // Input handling methods
   int getKeyPressed() const { return GetKeyPressed(); }
   char getCharPressed() const { return GetCharPressed(); }
   int getMouseX() const { return GetMouseX(); }
   int getMouseY() const { return GetMouseY(); }
+  void setMouseCaptured(bool captured) { screen::setMouseCaptured(captured); }
+  bool isMouseCaptured() const { return screen::isMouseCaptured(); }
+  Vector2 getMouseDelta() const { return screen::mouseDelta(); }
+  // Notches turned since the last frame; positive is away from the user.
+  float getMouseWheel() const { return GetMouseWheelMove(); }
 
   bool isMouseButtonDown(int button) const { return IsMouseButtonDown(button); }
   bool isMouseButtonPressed(int button) const {

@@ -2,6 +2,7 @@
 // App.cpp
 #include "beam/core/app.h"
 #include "beam/core/manager.h"
+#include "beam/core/screen.h"
 #include "raylib.h"
 #include <memory>
 
@@ -29,7 +30,10 @@ App::App(const std::string &windowTitle, int windowWidth, int windowHeight,
   *rootEvent << sceneManager;
 }
 
-App::~App() { CloseWindow(); }
+App::~App() {
+  screen::shutdown();
+  CloseWindow();
+}
 
 void App::init() { rootEvent->init(manager); }
 
@@ -45,16 +49,18 @@ void App::run() {
 void App::runLoop() {
   while (!WindowShouldClose() && !manager->closed()) {
     float deltaTime = GetFrameTime();
+    screen::beginFrame();
 
     // Update
     rootEvent->update(deltaTime, manager);
 
     // Draw
     BeginDrawing();
-    ClearBackground(manager->getBackgroundColor());
+    screen::beginDraw(manager->getBackgroundColor());
 
     rootEvent->draw(manager);
 
+    screen::endDraw();
     EndDrawing();
   }
 }

@@ -29,6 +29,7 @@
 #include "beam/core/logger.h"
 #include "beam/core/manager.h"
 #include "beam/core/node.h"
+#include "beam/core/screen.h"
 #include "beam/core/websocket_client.h"
 #include "beam/objects/audio_source.h"
 #include "beam/objects/button.h"
@@ -847,6 +848,38 @@ int beam_manager_get_key_pressed(const SharedManager *self) { return (*self)->ge
 int beam_manager_get_char_pressed(const SharedManager *) { return GetCharPressed(); }
 int beam_manager_get_mouse_x(const SharedManager *self) { return (*self)->getMouseX(); }
 int beam_manager_get_mouse_y(const SharedManager *self) { return (*self)->getMouseY(); }
+Vector2 beam_manager_get_mouse_delta(const SharedManager *self) { return (*self)->getMouseDelta(); }
+float beam_manager_get_mouse_wheel(const SharedManager *self) { return (*self)->getMouseWheel(); }
+bool beam_manager_is_mouse_captured(const SharedManager *self) { return (*self)->isMouseCaptured(); }
+bool beam_manager_is_window_focused(const SharedManager *) { return windowUsable() && IsWindowFocused(); }
+bool beam_manager_is_borderless(const SharedManager *) { return windowUsable() && beam::screen::isBorderless(); }
+bool beam_manager_is_fullscreen(const SharedManager *) { return windowUsable() && beam::screen::isFullscreen(); }
+
+bool beam_manager_set_mouse_captured(const SharedManager *self, bool captured) {
+  return guard([&] { requireWindow(); (*self)->setMouseCaptured(captured); });
+}
+bool beam_manager_set_borderless(const SharedManager *self, bool borderless) {
+  return guard([&] { requireWindow(); (*self)->setBorderless(borderless); });
+}
+bool beam_manager_set_fullscreen(const SharedManager *self, bool fullscreen) {
+  return guard([&] { requireWindow(); (*self)->setFullscreen(fullscreen); });
+}
+bool beam_manager_set_virtual_size(const SharedManager *self, int width, int height) {
+  return guard([&] { requireWindow(); (*self)->setVirtualSize(width, height); });
+}
+// A null shader is none.
+bool beam_manager_set_screen_shader(const SharedManager *self, const ShaderPtr *shader) {
+  return guard([&] {
+    requireWindow();
+    if (shader)
+      (*self)->setScreenShader((*shader)->data, *shader);
+    else
+      (*self)->resetScreenShader();
+  });
+}
+bool beam_manager_save_screenshot(const SharedManager *self, Str path) {
+  return guard([&] { requireWindow(); (*self)->saveScreenshot(path.str()); });
+}
 bool beam_manager_is_mouse_button_down(const SharedManager *self, int b) { return (*self)->isMouseButtonDown(b); }
 bool beam_manager_is_mouse_button_pressed(const SharedManager *self, int b) { return (*self)->isMouseButtonPressed(b); }
 bool beam_manager_is_mouse_button_released(const SharedManager *self, int b) { return (*self)->isMouseButtonReleased(b); }
@@ -917,7 +950,7 @@ bool beam_load_image(Str path, Resource<Image> **out) {
 bool beam_load_image_from_screen(Resource<Image> **out) {
   return guard([&] {
     requireWindow();
-    Image image = LoadImageFromScreen();
+    Image image = beam::screen::capture();
     *out = checked(image, IsImageValid(image), "the screen");
   });
 }
@@ -1161,6 +1194,17 @@ bool beam_Mesh3D_set_shader(const NodePtr *self, const ShaderPtr *shader) {
   });
 }
 
+// By name, so that the manager owns the texture for as long as this node, which
+// keeps the manager.
+bool beam_Mesh3D_set_texture(const NodePtr *self, const SharedManager *m, Str name) {
+  return guard([&] {
+    auto &mesh = as<RustMesh3D>(self);
+    mesh.requireSame(*m);
+    mesh.setTexture((*m)->getAsset<Texture2D>(name.str()));
+  });
+}
+void beam_Mesh3D_reset_texture(const NodePtr *self) { as<RustMesh3D>(self).setTexture({}); }
+
 bool beam_Model3D_new(const SharedManager *m, Str name, Str path, Vector3 position,
                       NodePtr **out) {
   return guard([&] {
@@ -1181,6 +1225,13 @@ bool beam_Model3D_load_animations(const NodePtr *self, const SharedManager *m, S
   });
 }
 
+bool beam_AudioSource_set_voices(const NodePtr *self, const SharedManager *m, int count) {
+  return guard([&] {
+    auto &source = as<WithManager<beam::AudioSource>>(self);
+    source.requireSame(*m);
+    source.setVoices(*m, count);
+  });
+}
 bool beam_AudioSource_new(const SharedManager *m, Str name, Str path, NodePtr **out) {
   return guard([&] {
     auto file = path.str();
