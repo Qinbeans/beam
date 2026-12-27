@@ -3,9 +3,9 @@
 use std::marker::PhantomData;
 use std::ops::Deref;
 
-use crate::assets::Asset;
-use crate::ffi::{Error, ManagerPtr, Str, attempt, try_fetch};
-use crate::types::Color;
+use crate::assets::{Asset, RawShader, Shader};
+use crate::ffi::{Error, ManagerPtr, Str, attempt, check, try_fetch};
+use crate::types::{Color, Vector2};
 
 macro_rules! manager_functions {
     ($($(#[$meta:meta])* $name:ident => $ffi:ident($($arg:ident: $ty:ty),*) $(-> $ret:ty)?;)*) => {
@@ -26,6 +26,12 @@ unsafe extern "C" {
     fn beam_manager_has_asset(this: *const ManagerPtr, name: Str) -> bool;
     fn beam_manager_remove_asset(this: *const ManagerPtr, name: Str) -> bool;
     fn beam_manager_get_char_pressed(this: *const ManagerPtr) -> i32;
+    fn beam_manager_set_mouse_captured(this: *const ManagerPtr, captured: bool) -> bool;
+    fn beam_manager_set_borderless(this: *const ManagerPtr, borderless: bool) -> bool;
+    fn beam_manager_set_fullscreen(this: *const ManagerPtr, fullscreen: bool) -> bool;
+    fn beam_manager_set_virtual_size(this: *const ManagerPtr, width: i32, height: i32) -> bool;
+    fn beam_manager_set_screen_shader(this: *const ManagerPtr, shader: *const RawShader) -> bool;
+    fn beam_manager_save_screenshot(this: *const ManagerPtr, path: Str) -> bool;
 }
 
 /// Assets, input and window state. Every callback is passed one; outside of
@@ -54,6 +60,8 @@ manager_functions! {
     closed => beam_manager_closed() -> bool;
     set_background_color => beam_manager_set_background_color(color: Color);
     get_background_color => beam_manager_get_background_color() -> Color;
+    /// The width of what is drawn to: the virtual size if one is set, see
+    /// [`set_virtual_size`](Self::set_virtual_size).
     get_screen_width => beam_manager_get_screen_width() -> i32;
     get_screen_height => beam_manager_get_screen_height() -> i32;
     /// The width in physical pixels.
@@ -62,10 +70,19 @@ manager_functions! {
     get_window_height => beam_manager_get_window_height() -> i32;
     get_fps => beam_manager_get_fps() -> i32;
     is_window_resized => beam_manager_is_window_resized() -> bool;
+    is_window_focused => beam_manager_is_window_focused() -> bool;
+    is_borderless => beam_manager_is_borderless() -> bool;
+    is_fullscreen => beam_manager_is_fullscreen() -> bool;
     /// The next key press in the queue, or 0.
     get_key_pressed => beam_manager_get_key_pressed() -> i32;
     get_mouse_x => beam_manager_get_mouse_x() -> i32;
     get_mouse_y => beam_manager_get_mouse_y() -> i32;
+    is_mouse_captured => beam_manager_is_mouse_captured() -> bool;
+    /// How far the mouse moved since the last frame, in window pixels whatever
+    /// the virtual size. Zero while the window is not focused.
+    get_mouse_delta => beam_manager_get_mouse_delta() -> Vector2;
+    /// Notches turned since the last frame; positive is away from the user.
+    get_mouse_wheel => beam_manager_get_mouse_wheel() -> f32;
     is_mouse_button_down => beam_manager_is_mouse_button_down(button: i32) -> bool;
     is_mouse_button_pressed => beam_manager_is_mouse_button_pressed(button: i32) -> bool;
     is_mouse_button_released => beam_manager_is_mouse_button_released(button: i32) -> bool;
@@ -83,6 +100,59 @@ impl Manager {
 
     pub(crate) fn raw(&self) -> *const ManagerPtr {
         self.0
+    }
+
+    /// Hides the mouse pointer and keeps it in the window, to look around with
+    /// [`get_mouse_delta`](Self::get_mouse_delta).
+    ///
+    /// # Panics
+    /// If the window is closed, as do the other functions that change it.
+    #[track_caller]
+    pub fn set_mouse_captured(&self, captured: bool) {
+        check(unsafe { beam_manager_set_mouse_captured(self.0, captured) });
+    }
+
+    /// Covers the monitor with a window without borders, or goes back.
+    #[track_caller]
+    pub fn set_borderless(&self, borderless: bool) {
+        check(unsafe { beam_manager_set_borderless(self.0, borderless) });
+    }
+
+    /// Takes the monitor over (exclusive fullscreen), or goes back.
+    #[track_caller]
+    pub fn set_fullscreen(&self, fullscreen: bool) {
+        check(unsafe { beam_manager_set_fullscreen(self.0, fullscreen) });
+    }
+
+    /// Draws every frame at this small size and scales it up to the window
+    /// without smoothing. Node positions, the mouse position and
+    /// [`get_screen_width`](Self::get_screen_width) are in its pixels from then on.
+    ///
+    /// A width of 0 follows the shape of the window; any other gets black bars
+    /// where the window has another shape. A height of 0 turns it off.
+    #[track_caller]
+    pub fn set_virtual_size(&self, width: i32, height: i32) {
+        check(unsafe { beam_manager_set_virtual_size(self.0, width, height) });
+    }
+
+    /// Scales the small picture up through `shader`, which is kept alive.
+    /// `textureSize(texture0, 0)` is the size of that picture. Does nothing
+    /// without a virtual size.
+    #[track_caller]
+    pub fn set_screen_shader(&self, shader: &Shader) {
+        check(unsafe { beam_manager_set_screen_shader(self.0, shader.raw()) });
+    }
+
+    #[track_caller]
+    pub fn reset_screen_shader(&self) {
+        check(unsafe { beam_manager_set_screen_shader(self.0, std::ptr::null()) });
+    }
+
+    /// Saves the next finished frame as the window shows it, with everything
+    /// drawn on it. The format follows the extension. A failure is only logged.
+    #[track_caller]
+    pub fn save_screenshot(&self, path: &str) {
+        check(unsafe { beam_manager_save_screenshot(self.0, Str::new(path)) });
     }
 
     /// The next typed character in the queue.

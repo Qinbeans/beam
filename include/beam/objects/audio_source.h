@@ -5,6 +5,7 @@
 #include "raylib.h"
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace beam {
 
@@ -20,13 +21,28 @@ namespace beam {
 class AudioSource : public GameObject {
 private:
   Sound sound;
+  // This node's own copies of `sound` to play, if it was given any.
+  std::vector<Sound> voices;
+  size_t nextVoice = 0;
+  // The copies play out of the Manager's sound, so that has to stay.
+  SharedManager voiceManager;
   float volume;
   float pitch;
   float pan;
 
   std::function<void(float, AudioSource *, SharedManager)> updateCallback;
 
+  void unloadVoices();
+  /// @brief Call `apply` on every sound this node plays through.
+  template <typename F> void eachSound(F apply) {
+    if (voices.empty())
+      apply(sound);
+    for (Sound &voice : voices)
+      apply(voice);
+  }
+
 public:
+  ~AudioSource() override;
 
   /// @brief Drop this node's callbacks (see Node::release).
   void release() override {
@@ -53,7 +69,17 @@ public:
   /// no per-frame work (unlike MusicPlayer's streaming buffers).
   void update(float, SharedManager) override;
 
-  /// @brief Start (or restart) playback.
+  /**
+   * @brief Let up to `count` plays of this sound overlap, instead of each one
+   * cutting off the last: gunshots, footsteps. Past that, the oldest is cut off.
+   *
+   * This also stops sharing playback with other AudioSources of the same file,
+   * which otherwise restart each other and share one volume, pitch and pan.
+   * The samples stay shared. Pass 0 to go back to that.
+   */
+  void setVoices(SharedManager manager, int count);
+
+  /// @brief Start playback, on the next voice if there are several.
   void play();
   /// @brief Stop playback.
   void stop();

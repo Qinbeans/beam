@@ -47,7 +47,13 @@ void Mesh3D::draw(SharedManager manager) {
   if (!isActive())
     return;
 
-  material.maps[MATERIAL_MAP_DIFFUSE].color = getTint();
+  // The maps are shared by everything drawn from this cache key (a Material
+  // holds a pointer to them), so lend them this node's texture and take it back.
+  MaterialMap &diffuse = material.maps[MATERIAL_MAP_DIFFUSE];
+  diffuse.color = getTint();
+  Texture2D shared = diffuse.texture;
+  if (texture.id != 0)
+    diffuse.texture = texture;
 
   Matrix transform = getWorldMatrix();
 
@@ -58,6 +64,7 @@ void Mesh3D::draw(SharedManager manager) {
   if (wireframe) {
     rlDisableWireMode();
   }
+  diffuse.texture = shared;
 
   if (drawCallback) {
     drawCallback(this, manager);
@@ -102,6 +109,8 @@ void Mesh3D::setMesh(SharedManager manager, const std::string &cacheKey,
 void Mesh3D::setWireframe(bool wireframe) { this->wireframe = wireframe; }
 
 void Mesh3D::setShader(Shader shader) { material.shader = shader; }
+
+void Mesh3D::setTexture(Texture2D texture) { this->texture = texture; }
 
 bool Mesh3D::isWireframe() const { return wireframe; }
 

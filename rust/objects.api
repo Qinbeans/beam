@@ -720,6 +720,7 @@ class Camera3D : GameObject
   set_fovy(fovy: f32)
   set_projection(projection: i32)
   set_mode(mode: i32)
+  set_clear_depth(clear: bool)
   get_position() -> Vector3
   get_target() -> Vector3
   get_up() -> Vector3

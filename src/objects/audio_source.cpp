@@ -1,5 +1,7 @@
 #include "beam/objects/audio_source.h"
 
+#include <algorithm>
+
 namespace beam {
 
 AudioSource::AudioSource(SharedManager manager, const std::string &name,
@@ -25,29 +27,64 @@ void AudioSource::update(float delta, SharedManager manager) {
   }
 }
 
-void AudioSource::play() { PlaySound(sound); }
+AudioSource::~AudioSource() { unloadVoices(); }
 
-void AudioSource::stop() { StopSound(sound); }
+void AudioSource::unloadVoices() {
+  if (IsAudioDeviceReady()) {
+    for (Sound &voice : voices)
+      UnloadSoundAlias(voice);
+  }
+  voices.clear();
+  nextVoice = 0;
+  voiceManager = nullptr;
+}
 
-void AudioSource::pause() { PauseSound(sound); }
+void AudioSource::setVoices(SharedManager manager, int count) {
+  stop();
+  unloadVoices();
+  for (int i = 0; i < count; i++)
+    voices.push_back(LoadSoundAlias(sound));
+  if (!voices.empty())
+    voiceManager = manager;
+  setVolume(volume);
+  setPitch(pitch);
+  setPan(pan);
+}
 
-void AudioSource::resume() { ResumeSound(sound); }
+void AudioSource::play() {
+  if (voices.empty()) {
+    PlaySound(sound);
+    return;
+  }
+  PlaySound(voices[nextVoice]);
+  nextVoice = (nextVoice + 1) % voices.size();
+}
 
-bool AudioSource::isPlaying() const { return IsSoundPlaying(sound); }
+void AudioSource::stop() { eachSound(StopSound); }
+
+void AudioSource::pause() { eachSound(PauseSound); }
+
+void AudioSource::resume() { eachSound(ResumeSound); }
+
+bool AudioSource::isPlaying() const {
+  if (voices.empty())
+    return IsSoundPlaying(sound);
+  return std::any_of(voices.begin(), voices.end(), IsSoundPlaying);
+}
 
 void AudioSource::setVolume(float volume) {
   this->volume = volume;
-  SetSoundVolume(sound, volume);
+  eachSound([&](Sound s) { SetSoundVolume(s, volume); });
 }
 
 void AudioSource::setPitch(float pitch) {
   this->pitch = pitch;
-  SetSoundPitch(sound, pitch);
+  eachSound([&](Sound s) { SetSoundPitch(s, pitch); });
 }
 
 void AudioSource::setPan(float pan) {
   this->pan = pan;
-  SetSoundPan(sound, pan);
+  eachSound([&](Sound s) { SetSoundPan(s, pan); });
 }
 
 float AudioSource::getVolume() const { return volume; }

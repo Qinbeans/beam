@@ -65,6 +65,9 @@ fn window() {
     panics_come_out_of_run();
     release_waits_for_the_walk();
     meshes_and_shaders();
+    textures_and_depth();
+    virtual_size();
+    mouse_and_window();
     assets();
     audio();
     nodes_can_outlive_the_window();
@@ -297,6 +300,179 @@ fn meshes_and_shaders() {
     assert_eq!(pixels[middle..middle + 4], [0, 255, 0, 255]);
 }
 
+/// A square in the plane z = 0 facing the camera, with texcoords.
+fn square() -> Mesh {
+    upload_mesh(&MeshData {
+        vertices: &[-1., -1., 0., 1., -1., 0., 1., 1., 0., -1., 1., 0.],
+        indices: Some(&[0, 1, 2, 0, 2, 3]),
+        normals: None,
+        texcoords: Some(&[0., 1., 1., 1., 1., 0., 0., 0.]),
+        colors: None,
+        dynamic: false,
+    })
+    .unwrap()
+}
+
+fn pixel(image: &Image, x: i32, y: i32) -> [u8; 3] {
+    let start = ((y * image.width() + x) * 4) as usize;
+    image.pixels().unwrap()[start..start + 3]
+        .try_into()
+        .unwrap()
+}
+
+/// Adds a node that takes a picture once everything else is drawn, and keeps
+/// the last. It also counts down to closing the window, which [`play`] cannot do
+/// twice with one app.
+fn show(app: &App, frames: u32, nodes: &[&Camera3D]) -> Image {
+    struct Shoot(Rc<RefCell<Option<Image>>>);
+    impl NodeBehavior for Shoot {
+        fn draw(&mut self, _: &Node, _: &Manager) {
+            *self.0.borrow_mut() = Some(load_image_from_screen().unwrap());
+        }
+    }
+    let shot = Rc::new(RefCell::new(None));
+    let scene = Scene::new("scene");
+    for node in nodes {
+        scene.add(*node);
+    }
+    app.get_event()
+        .add(&Node::with_behavior("shoot", Shoot(shot.clone())));
+    play(app, frames, scene);
+    shot.take().unwrap()
+}
+
+/// A picture 2 pixels wide, red on the left and blue on the right, as a file.
+fn red_blue() -> String {
+    let path = std::env::temp_dir().join(format!("beam-rust-{}.qoi", std::process::id()));
+    let mut file = b"qoif".to_vec();
+    file.extend(2u32.to_be_bytes());
+    file.extend(1u32.to_be_bytes());
+    file.extend([3, 0]);
+    file.extend([0xfe, 255, 0, 0, 0xfe, 0, 0, 255]);
+    file.extend([0, 0, 0, 0, 0, 0, 0, 1]);
+    std::fs::write(&path, file).unwrap();
+    path.to_str().unwrap().into()
+}
+
+const RED: [u8; 3] = [255, 0, 0];
+const BLUE: [u8; 3] = [0, 0, 255];
+const GREEN: [u8; 3] = [0, 255, 0];
+
+fn textures_and_depth() {
+    // Behind a wall for the world's camera, unless the second forgets the depth.
+    for clear in [false, true] {
+        let app = open();
+        let manager = app.get_manager();
+        let file = red_blue();
+        manager
+            .set_asset("red-blue", load_texture(&file).unwrap())
+            .unwrap();
+        std::fs::remove_file(file).unwrap();
+
+        let eye = Vector3::new(0.0, 0.0, 2.0);
+        let near = Vector3::new(0.0, 0.0, 1.0);
+        let wall = Mesh3D::new(&manager, "wall", "square", square(), near);
+        wall.set_tint(Color::new(0, 255, 0, 255));
+        let held = Mesh3D::new(&manager, "held", "square", square(), Vector3::default());
+        assert!(held.set_texture(&manager, "none").is_err());
+        held.set_texture(&manager, "red-blue").unwrap();
+
+        let world = Camera3D::new("world", eye, Vector3::default());
+        world.add(&wall);
+        let hands = Camera3D::new("hands", eye, Vector3::default());
+        hands.set_clear_depth(clear);
+        hands.add(&held);
+
+        let image = show(&app, 2, &[&world, &hands]);
+        let (x, y) = (image.width() / 2, image.height() / 2);
+        let sides = [pixel(&image, x - 8, y), pixel(&image, x + 8, y)];
+        // The wall shares its mesh and material with the textured square, and
+        // still is plain green.
+        assert_eq!(sides, if clear { [RED, BLUE] } else { [GREEN, GREEN] });
+    }
+}
+
+fn virtual_size() {
+    let app = open();
+    let manager = app.get_manager();
+    let window = (manager.get_screen_width(), manager.get_screen_height());
+
+    manager.set_virtual_size(0, 60);
+    let follows = (60.0 * window.0 as f32 / window.1 as f32).round() as i32;
+    assert_eq!(manager.get_screen_width(), follows);
+    assert_eq!(manager.get_screen_height(), 60);
+    manager.set_virtual_size(0, 0);
+    assert_eq!(
+        (manager.get_screen_width(), manager.get_screen_height()),
+        window
+    );
+
+    // A square picture leaves bars at the sides of this window.
+    manager.set_virtual_size(30, 30);
+    manager.set_background_color(Color::new(255, 0, 0, 255));
+    let swap = load_shader_from_memory(
+        None,
+        Some(
+            "#version 330\nin vec2 fragTexCoord; uniform sampler2D texture0; out vec4 color;\n\
+             void main() { color = texture(texture0, fragTexCoord).bgra; }",
+        ),
+    )
+    .unwrap();
+    manager.set_screen_shader(&swap);
+    drop(swap); // the engine keeps it
+
+    let camera = Camera3D::new("camera", Vector3::new(0.0, 0.0, 5.0), Vector3::default());
+    let middle = camera.world_to_screen(Vector3::default());
+    assert_eq!((middle.x, middle.y), (15.0, 15.0));
+
+    let file = std::env::temp_dir().join(format!("beam-rust-shot-{}.png", std::process::id()));
+    manager.save_screenshot(file.to_str().unwrap());
+    let small = show(&app, 2, &[&camera]);
+    assert_eq!((small.width(), small.height()), (30, 30));
+    assert_eq!(pixel(&small, 15, 15), RED);
+
+    let full = load_image(file.to_str().unwrap()).unwrap();
+    std::fs::remove_file(file).unwrap();
+    assert!(full.width() > full.height());
+    assert_eq!(
+        pixel(&full, full.width() / 2, full.height() / 2),
+        BLUE,
+        "through the shader"
+    );
+    assert_eq!(pixel(&full, 1, full.height() / 2), [0, 0, 0], "a bar");
+}
+
+fn mouse_and_window() {
+    let app = open();
+    let manager = app.get_manager();
+    assert!(!manager.is_mouse_captured());
+    manager.set_mouse_captured(true);
+    assert!(manager.is_mouse_captured());
+    let delta = manager.get_mouse_delta();
+    assert_eq!((delta.x, delta.y), (0.0, 0.0), "the jump is swallowed");
+    assert_eq!(manager.get_mouse_wheel(), 0.0);
+
+    let before = manager.get_screen_width();
+    manager.set_borderless(true);
+    manager.set_borderless(true);
+    assert!(manager.is_borderless() && !manager.is_fullscreen());
+    play(&app, 5, Scene::new("scene"));
+    assert!(manager.get_screen_width() > before);
+    manager.set_fullscreen(true);
+    assert!(manager.is_fullscreen() && !manager.is_borderless());
+    manager.set_borderless(true);
+    assert!(manager.is_borderless() && !manager.is_fullscreen());
+    manager.set_borderless(false);
+    assert!(!manager.is_borderless());
+
+    drop(app);
+    assert!(!manager.is_borderless());
+    assert!(catch_unwind(AssertUnwindSafe(|| manager.set_mouse_captured(true))).is_err());
+    // Nothing of it is left for the next window.
+    let app = open();
+    assert!(!app.get_manager().is_mouse_captured());
+}
+
 fn assets() {
     let app = open();
     let manager = app.get_manager();
@@ -401,6 +577,17 @@ fn audio() {
     source.play();
     assert!(source.is_playing());
     source.stop();
+    // Of its own, a node is not stopped by another one of the same file.
+    let other = AudioSource::new(&manager, "other", file).unwrap();
+    source.set_voices(&manager, 2).unwrap();
+    assert_eq!(source.get_volume(), 0.0);
+    source.play();
+    source.play();
+    source.play();
+    other.stop();
+    assert!(source.is_playing() && !other.is_playing());
+    source.stop();
+    assert!(!source.is_playing());
     let music = MusicPlayer::new(&manager, "music", file).unwrap();
     assert!((music.get_time_length() - 1.0).abs() < 0.01);
 
