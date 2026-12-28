@@ -33,6 +33,7 @@ struct State {
   std::string screenshot;
 
   bool captured = false;
+  bool movedSinceCapture = false;
   bool focused = true;
   int settling = 0;
 };
@@ -95,6 +96,23 @@ std::string glText(unsigned int name) {
   return text ? reinterpret_cast<const char *>(text) : "";
 }
 
+// A captured mouse has a position of GLFW's own making, and raylib takes the
+// movement from the difference to the one it knows. DisableCursor() means both to
+// begin in the middle, but GLFW does not follow under Wayland, where a program
+// cannot move the pointer, nor without the focus. The first movement, however late,
+// would then have the way between the two in it. Once captured, GLFW does accept
+// a position, so this repeats it until a movement has made the two agree.
+// To be called when the frame is done with the delta, before raylib polls.
+void centreCapturedMouse() {
+  if (!state.captured || state.movedSinceCapture)
+    return;
+  Vector2 delta = GetMouseDelta();
+  if (delta.x != 0.0f || delta.y != 0.0f)
+    state.movedSinceCapture = true;
+  else
+    SetMousePosition(GetScreenWidth() / 2, GetScreenHeight() / 2);
+}
+
 void takeScreenshot() {
   std::string path = std::exchange(state.screenshot, {});
   rlDrawRenderBatchActive();
@@ -146,6 +164,7 @@ void setMouseCaptured(bool captured) {
   if (captured == state.captured)
     return;
   state.captured = captured;
+  state.movedSinceCapture = false;
   state.settling = SETTLING_FRAMES;
   if (captured)
     DisableCursor();
@@ -240,6 +259,7 @@ void endDraw() {
   }
   if (!state.screenshot.empty())
     takeScreenshot();
+  centreCapturedMouse();
 }
 
 void shutdown() {
