@@ -122,3 +122,7 @@ all with:
 ```sh
 scripts/bump_version.py {major,minor,patch}
 ```
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). The libraries that the build fetches, such as raylib, have licences of their own.
