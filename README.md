@@ -37,6 +37,25 @@ Sounds stay where they started. For one that moves while it plays, or a listener
 `move_to` every frame, which takes along everything the source is playing. `unplace` goes back to
 plain stereo. C++ and Python have the same methods.
 
+## Screens and frame limit
+
+`Manager` names the monitors, chooses the one that a borderless or fullscreen window covers, and
+changes the frame limit while the game runs:
+
+```rust
+let names = manager.monitor_names();   // for a settings menu
+manager.set_monitor(Some(1));          // None: the automatic choice
+manager.set_borderless(true);
+manager.set_target_fps(144);           // 0: no limit
+```
+
+The automatic choice at the start is the monitor the mouse is on under X11 and the primary one
+elsewhere; later, the one the window is on. Under Wayland a program cannot know either, so the
+compositor chooses, for which beam changes the GLFW that comes with raylib
+([cmake/PatchGlfw.cmake](cmake/PatchGlfw.cmake)). A chosen monitor is used on every system. With an
+installed raylib instead of the one beam builds, borderless covers what raylib picks. C++ and Python
+have the same methods (`setMonitor` and so on in C++).
+
 ## Building the C++ library and examples
 
 Requires CMake 3.15+ and a C++17 compiler. raylib, ASIO, and websocketpp are fetched
