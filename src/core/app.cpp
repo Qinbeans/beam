@@ -19,7 +19,7 @@ App::App(const std::string &windowTitle, int windowWidth, int windowHeight,
   SetTargetFPS(targetFPS);
 
   if (fullscreen) {
-    ToggleFullscreen();
+    screen::setFullscreen(true);
   }
 
   SetExitKey(KEY_NULL);

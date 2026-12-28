@@ -28,6 +28,7 @@ fn main() {
     println!("cargo::rerun-if-changed=objects.api");
     println!("cargo::rerun-if-changed=src/shim.cpp");
     println!("cargo::rerun-if-changed=../CMakeLists.txt");
+    println!("cargo::rerun-if-changed=../cmake");
     println!("cargo::rerun-if-changed=../include");
     println!("cargo::rerun-if-changed=../src");
 
