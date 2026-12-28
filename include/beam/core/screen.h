@@ -2,7 +2,9 @@
 
 #include "raylib.h"
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace beam {
 
@@ -64,6 +66,28 @@ bool isMouseCaptured();
 /// Zero while the window is not focused, and for the jump raylib reports when
 /// the mouse is captured or the focus returns.
 Vector2 mouseDelta();
+
+/// @brief Limit the frames per second from now on; 0 is no limit.
+void setTargetFPS(int fps);
+
+/// @brief The monitors' names; the index is what setMonitor() takes.
+std::vector<std::string> monitorNames();
+
+/**
+ * @brief Choose the monitor that borderless and fullscreen windows cover.
+ *
+ * A window that is one now moves at once. A windowed one is moved where the
+ * system allows it, and the choice applies to what comes later.
+ *
+ * Without a choice (the default, and for an index there is no monitor for):
+ * under X11 the monitor the mouse is on and elsewhere the primary one at the
+ * start, later the one the window is on. Under Wayland, where a program cannot
+ * know either, the compositor chooses.
+ *
+ * With an installed raylib instead of the one beam builds, borderless covers
+ * what raylib picks.
+ */
+void setMonitor(std::optional<int> monitor);
 
 /// @brief Cover the monitor with a window without borders, or go back.
 void setBorderless(bool borderless);

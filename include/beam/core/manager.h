@@ -200,6 +200,11 @@ public:
   }
   void resetScreenShader() { screen::resetShader(); }
   void saveScreenshot(const std::string &path) { screen::saveScreenshot(path); }
+  void setTargetFPS(int fps) { screen::setTargetFPS(fps); }
+  std::vector<std::string> monitorNames() const {
+    return screen::monitorNames();
+  }
+  void setMonitor(std::optional<int> monitor) { screen::setMonitor(monitor); }
   void setBorderless(bool borderless) { screen::setBorderless(borderless); }
   bool isBorderless() const { return screen::isBorderless(); }
   void setFullscreen(bool fullscreen) { screen::setFullscreen(fullscreen); }

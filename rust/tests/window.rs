@@ -8,6 +8,7 @@
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use beam::*;
 
@@ -68,6 +69,8 @@ fn window() {
     textures_and_depth();
     virtual_size();
     mouse_and_window();
+    frame_limit();
+    screens();
     graphics_card();
     assets();
     audio();
@@ -81,6 +84,154 @@ fn only_one_app() {
         .join()
         .unwrap();
     drop(app);
+}
+
+fn frame_limit() {
+    let app = open();
+    let mut frame = 0;
+    let mut since = Instant::now();
+    let times = Rc::new(RefCell::new(Vec::new()));
+    let taken = times.clone();
+    app.get_event().add(&Node::with_behavior(
+        "limits",
+        OnUpdate(move |manager: &Manager| {
+            match frame {
+                0 => manager.set_target_fps(20),
+                // The first frame under a new limit is left out.
+                2 | 14 => since = Instant::now(),
+                12 => {
+                    taken.borrow_mut().push(since.elapsed());
+                    manager.set_target_fps(0);
+                }
+                24 => taken.borrow_mut().push(since.elapsed()),
+                _ => {}
+            }
+            frame += 1;
+        }),
+    ));
+    play(&app, 25, Scene::new("scene"));
+
+    let times = times.borrow();
+    assert!(times[0] >= Duration::from_millis(450), "{times:?}");
+    assert!(times[1] < times[0], "{times:?}");
+}
+
+/// Set `BEAM_TEST_SCREENS` to check where windows go: the monitors' sizes in
+/// their order, then the one the mouse is on, as `1280x720,1024x600:1`. Without
+/// it, this only goes through the calls.
+fn screens() {
+    let expected = std::env::var("BEAM_TEST_SCREENS").ok().map(|text| {
+        let (sizes, pointer) = text.split_once(':').unwrap();
+        let sizes: Vec<(i32, i32)> = sizes
+            .split(',')
+            .map(|size| {
+                let (width, height) = size.split_once('x').unwrap();
+                (width.parse().unwrap(), height.parse().unwrap())
+            })
+            .collect();
+        (sizes, pointer.parse::<usize>().unwrap())
+    });
+    let is_on = |seen: (i32, i32), monitor: usize| {
+        if let Some((sizes, _)) = &expected {
+            assert_eq!(seen, sizes[monitor], "not on monitor {monitor}");
+        }
+    };
+    let pointer = expected.as_ref().map_or(0, |(_, pointer)| *pointer);
+
+    // Chosen right after opening, before borderless.
+    // Some(0) last: it takes the focus to that monitor with it.
+    for chosen in [None, Some(usize::MAX), Some(0)] {
+        let app = open();
+        let manager = app.get_manager();
+        assert!(!manager.monitor_names().is_empty());
+        manager.set_monitor(chosen);
+        manager.set_borderless(true);
+        let size = steps(
+            &app,
+            vec![
+                Box::new(|m| {
+                    assert!(m.is_borderless());
+                }),
+                Box::new(|m| m.set_borderless(false)),
+            ],
+        );
+        is_on(
+            size[0],
+            chosen.filter(|&m| m != usize::MAX).unwrap_or(pointer),
+        );
+    }
+
+    // Moved and switched while running.
+    let app = open();
+    let manager = app.get_manager();
+    let last = manager.monitor_names().len() - 1;
+    let sizes = steps(
+        &app,
+        vec![
+            Box::new(|m| m.set_borderless(true)),
+            Box::new(|m| m.set_monitor(Some(0))),
+            Box::new(move |m| m.set_monitor(Some(last))),
+            Box::new(|m| m.set_monitor(Some(0))),
+            Box::new(|m| {
+                assert!(m.is_borderless());
+                m.set_borderless(false);
+            }),
+            Box::new(|m| {
+                assert!(!m.is_borderless());
+                m.set_fullscreen(true);
+            }),
+            Box::new(move |m| {
+                assert!(m.is_fullscreen());
+                m.set_monitor(Some(last));
+            }),
+            Box::new(|m| m.set_fullscreen(false)),
+            Box::new(|m| {
+                assert!(!m.is_fullscreen());
+                m.set_monitor(None);
+                m.set_borderless(true);
+            }),
+            // raylib remembers this beyond the window.
+            Box::new(|m| m.set_borderless(false)),
+        ],
+    );
+    is_on(sizes[1], 0);
+    is_on(sizes[2], last);
+    is_on(sizes[3], 0);
+    is_on(sizes[5], 0);
+    is_on(sizes[6], last);
+    is_on(sizes[8], pointer);
+}
+
+type Step = Box<dyn Fn(&Manager)>;
+
+/// Runs `app` once through `steps`, giving the window system time after each to
+/// have its say, and returns the size of the window after each.
+fn steps(app: &App, steps: Vec<Step>) -> Vec<(i32, i32)> {
+    const FRAMES: usize = 30;
+    let sizes = Rc::new(RefCell::new(Vec::new()));
+    let seen = sizes.clone();
+    let mut frame = 0;
+    app.get_event().add(&Node::with_behavior(
+        "steps",
+        OnUpdate(move |manager: &Manager| {
+            if frame == 0 {
+                manager.set_target_fps(100);
+            }
+            if frame > 0 && frame % FRAMES == 0 {
+                seen.borrow_mut()
+                    .push((manager.get_screen_width(), manager.get_screen_height()));
+            }
+            match steps.get(frame / FRAMES) {
+                Some(step) if frame % FRAMES == 0 => step(manager),
+                None => manager.close(),
+                _ => {}
+            }
+            frame += 1;
+        }),
+    ));
+    app.init();
+    app.run();
+    sizes.take()
 }
 
 fn scenes_switch_between_frames() {

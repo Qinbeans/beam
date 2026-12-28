@@ -464,6 +464,22 @@ class Manager:
     def save_screenshot(self, path: str) -> None:
         """Save the next finished frame, with everything drawn on it."""
         ...
+    def set_target_fps(self, fps: int) -> None:
+        """Limit the frames per second from now on; 0 is no limit."""
+        ...
+    def monitor_names(self) -> list[str]:
+        """Return the monitors' names; the index is what `set_monitor` takes."""
+        ...
+    def set_monitor(self, monitor: int | None) -> None:
+        """Choose the monitor that borderless and fullscreen windows cover.
+
+        A window that is one now moves at once; a windowed one is moved where the
+        system allows it. With None, or an index there is no monitor for: under
+        X11 the monitor the mouse is on and elsewhere the primary one at the
+        start, later the one the window is on. Under Wayland the compositor
+        chooses.
+        """
+        ...
     def set_borderless(self, borderless: bool) -> None:
         """Cover the monitor with a borderless window, or go back."""
         ...

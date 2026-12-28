@@ -2,9 +2,17 @@
 
 #include "beam/core/logger.h"
 #include "rlgl.h"
+#ifdef BEAM_HAS_GLFW
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <utility>
+
+#ifdef BEAM_GLFW_ANY_OUTPUT
+extern "C" int _glfwBeamAnyOutput; // added to GLFW, see cmake/PatchGlfw.cmake
+#endif
 
 namespace beam::screen {
 namespace {
@@ -36,6 +44,10 @@ struct State {
   bool movedSinceCapture = false;
   bool focused = true;
   int settling = 0;
+
+  std::optional<int> monitor; // as asked for
+  bool running = false;       // whether a frame has been finished
+  int windowedMonitor = -1;   // where the window returns to from borderless
 };
 
 State state;
@@ -122,6 +134,145 @@ void takeScreenshot() {
   UnloadImage(image);
 }
 
+#ifdef BEAM_HAS_GLFW
+bool isWayland() { return glfwGetPlatform() == GLFW_PLATFORM_WAYLAND; }
+
+int indexOf(const GLFWmonitor *monitor) {
+  int count = 0;
+  GLFWmonitor **monitors = glfwGetMonitors(&count);
+  for (int i = 0; i < count; i++)
+    if (monitors[i] == monitor)
+      return i;
+  return -1;
+}
+
+// The monitor under the pointer, or -1. For X11.
+int pointerMonitor(GLFWwindow *window) {
+  // A captured pointer has a position of GLFW's own making.
+  if (glfwGetInputMode(window, GLFW_CURSOR) == GLFW_CURSOR_DISABLED)
+    return -1;
+  int windowX = 0, windowY = 0;
+  double x = 0, y = 0;
+  glfwGetWindowPos(window, &windowX, &windowY);
+  glfwGetCursorPos(window, &x, &y);
+  x += windowX;
+  y += windowY;
+
+  int count = 0;
+  GLFWmonitor **monitors = glfwGetMonitors(&count);
+  for (int i = 0; i < count; i++) {
+    int left = 0, top = 0;
+    glfwGetMonitorPos(monitors[i], &left, &top);
+    const GLFWvidmode *mode = glfwGetVideoMode(monitors[i]);
+    if (mode && x >= left && x < left + mode->width && y >= top &&
+        y < top + mode->height)
+      return i;
+  }
+  return -1;
+}
+#endif
+
+// The monitor to cover, or -1 to leave it to raylib (the one the window is on)
+// or, under Wayland, to the compositor. `fresh` is a choice made from nothing
+// rather than for a window that is somewhere already.
+int targetMonitor(bool fresh) {
+  if (state.monitor && *state.monitor < GetMonitorCount())
+    return *state.monitor;
+#ifdef BEAM_HAS_GLFW
+  if (!fresh || isWayland())
+    return -1;
+  if (glfwGetPlatform() == GLFW_PLATFORM_X11)
+    return pointerMonitor(glfwGetCurrentContext());
+  return indexOf(glfwGetPrimaryMonitor());
+#else
+  (void)fresh;
+  return -1;
+#endif
+}
+
+// Centre the window on a monitor. Not under Wayland, where a program cannot.
+void placeWindow(int monitor) {
+#ifdef BEAM_HAS_GLFW
+  int count = 0;
+  GLFWmonitor **monitors = glfwGetMonitors(&count);
+  if (isWayland() || monitor < 0 || monitor >= count)
+    return;
+  int left = 0, top = 0, width = 0, height = 0;
+  glfwGetMonitorWorkarea(monitors[monitor], &left, &top, &width, &height);
+  SetWindowPosition(left + std::max((width - GetScreenWidth()) / 2, 0),
+                    top + std::max((height - GetScreenHeight()) / 2, 0));
+#else
+  SetWindowMonitor(monitor);
+#endif
+}
+
+#ifdef BEAM_HAS_GLFW
+// Under Wayland, say whether the compositor chooses the screen from now on.
+void letCompositorChoose(bool choose) {
+#ifdef BEAM_GLFW_ANY_OUTPUT
+  _glfwBeamAnyOutput = choose;
+#else
+  (void)choose;
+#endif
+}
+
+// Take a window that covers a monitor to another one.
+void moveCovering(int monitor) {
+  GLFWwindow *window = glfwGetCurrentContext();
+  int count = 0;
+  GLFWmonitor **monitors = glfwGetMonitors(&count);
+  if (isWayland()) {
+    // GLFW's idea of the monitor is wrong where the compositor chose one, and it
+    // does nothing when told the one it has in mind, so it has to let go first.
+    letCompositorChoose(monitor < 0);
+    monitor = std::max(monitor, 0);
+    if (monitor >= count)
+      return;
+    glfwSetWindowMonitor(window, nullptr, 0, 0, GetScreenWidth(),
+                         GetScreenHeight(), GLFW_DONT_CARE);
+  } else if (monitor < 0 || monitor >= count ||
+             glfwGetWindowMonitor(window) == monitors[monitor]) {
+    return;
+  }
+  const GLFWvidmode *mode = glfwGetVideoMode(monitors[monitor]);
+  if (mode)
+    glfwSetWindowMonitor(window, monitors[monitor], 0, 0, mode->width,
+                         mode->height, mode->refreshRate);
+}
+#endif
+
+// Call raylib's toggle for borderless or fullscreen, to cover the right monitor.
+void cover(void (*toggle)()) {
+  int target = targetMonitor(!state.running);
+  state.windowedMonitor = target;
+  if (target >= 0)
+    placeWindow(target); // raylib covers the monitor the window is on
+#ifdef BEAM_HAS_GLFW
+  if (isWayland())
+    letCompositorChoose(target < 0);
+  else if (target < 0)
+    state.windowedMonitor = GetCurrentMonitor();
+#endif
+  toggle();
+#ifdef BEAM_HAS_GLFW
+  // Window managers move windows when they like, and Wayland not at all.
+  if (target >= 0)
+    moveCovering(target);
+#endif
+}
+
+// And back to a window, on the monitor it covered.
+void uncover(void (*toggle)()) {
+#ifdef BEAM_HAS_GLFW
+  int covered = indexOf(glfwGetWindowMonitor(glfwGetCurrentContext()));
+  toggle();
+  if (covered >= 0 && covered != state.windowedMonitor)
+    placeWindow(covered);
+#else
+  toggle();
+#endif
+}
+
 } // namespace
 
 void setVirtualSize(int width, int height) {
@@ -181,9 +332,47 @@ Vector2 mouseDelta() {
   return {delta.x / state.mouseScale.x, delta.y / state.mouseScale.y};
 }
 
+void setTargetFPS(int fps) { SetTargetFPS(std::max(fps, 0)); }
+
+std::vector<std::string> monitorNames() {
+  std::vector<std::string> names;
+  for (int i = 0, count = GetMonitorCount(); i < count; i++)
+    names.emplace_back(GetMonitorName(i));
+  return names;
+}
+
+void setMonitor(std::optional<int> monitor) {
+  if (monitor && (*monitor < 0 || *monitor >= GetMonitorCount())) {
+    logger::warning << "there is no monitor " + std::to_string(*monitor) +
+                           "; choosing one as if none was asked for";
+    monitor.reset();
+  }
+  if (monitor == state.monitor)
+    return; // moving a window there again would only make it flicker
+  state.monitor = monitor;
+
+  if (!isBorderless() && !isFullscreen()) {
+    if (monitor)
+      placeWindow(*monitor);
+    return;
+  }
+#ifdef BEAM_HAS_GLFW
+  moveCovering(targetMonitor(true));
+#else
+  if (monitor && isFullscreen())
+    SetWindowMonitor(*monitor);
+#endif
+}
+
 void setBorderless(bool borderless) {
-  if (borderless != isBorderless())
-    ToggleBorderlessWindowed(); // leaves exclusive fullscreen by itself
+  if (borderless == isBorderless())
+    return;
+  if (!borderless) {
+    uncover(ToggleBorderlessWindowed);
+    return;
+  }
+  setFullscreen(false);
+  cover(ToggleBorderlessWindowed);
 }
 
 bool isBorderless() { return IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE); }
@@ -191,9 +380,12 @@ bool isBorderless() { return IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE); }
 void setFullscreen(bool fullscreen) {
   if (fullscreen == isFullscreen())
     return;
-  if (fullscreen)
-    setBorderless(false);
-  ToggleFullscreen();
+  if (!fullscreen) {
+    uncover(ToggleFullscreen);
+    return;
+  }
+  setBorderless(false);
+  cover(ToggleFullscreen);
 }
 
 bool isFullscreen() { return IsWindowFullscreen(); }
@@ -260,6 +452,7 @@ void endDraw() {
   if (!state.screenshot.empty())
     takeScreenshot();
   centreCapturedMouse();
+  state.running = true;
 }
 
 void shutdown() {

@@ -4,7 +4,10 @@ use std::marker::PhantomData;
 use std::ops::Deref;
 
 use crate::assets::{Asset, RawShader, Shader};
-use crate::ffi::{CppString, Error, ManagerPtr, Str, attempt, check, take_string, try_fetch};
+use crate::ffi::{
+    CppString, CppStrings, Error, ManagerPtr, Str, attempt, check, take_string, take_strings,
+    try_fetch,
+};
 use crate::types::{Color, Vector2};
 
 macro_rules! manager_functions {
@@ -30,6 +33,9 @@ unsafe extern "C" {
     fn beam_manager_get_graphics_vendor(this: *const ManagerPtr) -> *mut CppString;
     fn beam_manager_get_opengl_version(this: *const ManagerPtr) -> *mut CppString;
     fn beam_manager_set_mouse_captured(this: *const ManagerPtr, captured: bool) -> bool;
+    fn beam_manager_monitor_names(this: *const ManagerPtr) -> *mut CppStrings;
+    fn beam_manager_set_target_fps(this: *const ManagerPtr, fps: i32) -> bool;
+    fn beam_manager_set_monitor(this: *const ManagerPtr, monitor: i32) -> bool;
     fn beam_manager_set_borderless(this: *const ManagerPtr, borderless: bool) -> bool;
     fn beam_manager_set_fullscreen(this: *const ManagerPtr, fullscreen: bool) -> bool;
     fn beam_manager_set_virtual_size(this: *const ManagerPtr, width: i32, height: i32) -> bool;
@@ -127,6 +133,33 @@ impl Manager {
     #[track_caller]
     pub fn set_mouse_captured(&self, captured: bool) {
         check(unsafe { beam_manager_set_mouse_captured(self.0, captured) });
+    }
+
+    /// Limits the frames per second from now on; 0 is no limit.
+    #[track_caller]
+    pub fn set_target_fps(&self, fps: i32) {
+        check(unsafe { beam_manager_set_target_fps(self.0, fps) });
+    }
+
+    /// The monitors' names; the index is what
+    /// [`set_monitor`](Self::set_monitor) takes. Empty once the window is
+    /// closed.
+    pub fn monitor_names(&self) -> Vec<String> {
+        unsafe { take_strings(beam_manager_monitor_names(self.0)) }
+    }
+
+    /// Chooses the monitor that borderless and fullscreen windows cover. A
+    /// window that is one now moves at once; a windowed one is moved where the
+    /// system allows it, and the choice applies to what comes later.
+    ///
+    /// With `None`, or an index there is no monitor for: under X11 the monitor
+    /// the mouse is on and elsewhere the primary one at the start, later the one
+    /// the window is on. Under Wayland, where a program cannot know either, the
+    /// compositor chooses.
+    #[track_caller]
+    pub fn set_monitor(&self, monitor: Option<usize>) {
+        let monitor = monitor.map_or(-1, |m| i32::try_from(m).unwrap_or(i32::MAX));
+        check(unsafe { beam_manager_set_monitor(self.0, monitor) });
     }
 
     /// Covers the monitor with a window without borders, or goes back.

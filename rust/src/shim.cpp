@@ -782,7 +782,7 @@ bool beam_app_new(Str title, int width, int height, int fps, bool fullscreen,
       throw std::runtime_error("could not open a window");
     }
     if (fullscreen)
-      ToggleFullscreen();
+      beam::screen::setFullscreen(true);
     currentManager = app->app.getManager();
     *out = app;
   });
@@ -868,6 +868,20 @@ std::string *beam_manager_get_opengl_version(const SharedManager *self) {
 
 bool beam_manager_set_mouse_captured(const SharedManager *self, bool captured) {
   return guard([&] { requireWindow(); (*self)->setMouseCaptured(captured); });
+}
+std::vector<std::string> *beam_manager_monitor_names(const SharedManager *self) {
+  return new std::vector<std::string>(windowUsable() ? (*self)->monitorNames()
+                                                     : std::vector<std::string>());
+}
+bool beam_manager_set_target_fps(const SharedManager *self, int fps) {
+  return guard([&] { requireWindow(); (*self)->setTargetFPS(fps); });
+}
+// A negative monitor is none.
+bool beam_manager_set_monitor(const SharedManager *self, int monitor) {
+  return guard([&] {
+    requireWindow();
+    (*self)->setMonitor(monitor < 0 ? std::nullopt : std::optional<int>(monitor));
+  });
 }
 bool beam_manager_set_borderless(const SharedManager *self, bool borderless) {
   return guard([&] { requireWindow(); (*self)->setBorderless(borderless); });

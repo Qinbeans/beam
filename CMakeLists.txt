@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.15)
-project(Beam VERSION 1.7.1 LANGUAGES CXX)
+project(Beam VERSION 1.8.0 LANGUAGES CXX)
 
 # Nothing in src/, include/beam/, or python/src/bindings.cpp needs a C++20
 # language feature, so stay on C++17 project-wide. In particular: under strict
@@ -236,6 +236,21 @@ target_link_libraries(beam PUBLIC raylib raygui)
 
 # Add preprocessor definitions for websocketpp
 target_compile_definitions(beam PRIVATE ASIO_STANDALONE _WEBSOCKETPP_CPP11_STRICT_)
+
+# screen.cpp asks GLFW about monitors. Only the raylib built here is sure to
+# come with GLFW's headers and to take the patch; with an installed one, screens
+# are left to raylib.
+if (NOT raylib_FOUND AND (NOT PLATFORM OR PLATFORM STREQUAL "Desktop"))
+  target_include_directories(beam PRIVATE ${raylib_SOURCE_DIR}/src/external/glfw/include)
+  target_compile_definitions(beam PRIVATE BEAM_HAS_GLFW)
+  if (GLFW_BUILD_WAYLAND)
+    include(cmake/PatchGlfw.cmake)
+    beam_patch_glfw(${raylib_SOURCE_DIR}/src/external/glfw/src/wl_window.c BEAM_GLFW_PATCHED)
+    if (BEAM_GLFW_PATCHED)
+      target_compile_definitions(beam PRIVATE BEAM_GLFW_ANY_OUTPUT)
+    endif()
+  endif()
+endif()
 
 # Platform-specific settings for websocketpp
 if(WIN32)
