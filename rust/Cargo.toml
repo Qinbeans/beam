@@ -4,6 +4,7 @@ version = "1.7.1"
 edition = "2024"
 rust-version = "1.85"
 description = "Rust bindings for the beam game engine"
+license = "MIT"
 links = "beam"
 # The build compiles the C++ sources one directory up, which `cargo publish`
 # would leave out. Depend on it by path or git instead.
