@@ -267,7 +267,8 @@ pub fn load_image(path: &str) -> Result<Image, Error> {
 
 /// Reads back what has been drawn so far this frame. Call it while drawing.
 ///
-/// With a virtual size that is the small picture, before the screen shader. For
+/// With a virtual size that is the small picture, before the screen shader, or as
+/// large as the fine picture in a frame that has one. For
 /// the finished frame, see [`Manager::save_screenshot`](crate::Manager::save_screenshot).
 pub fn load_image_from_screen() -> Result<Image, Error> {
     unsafe { try_fetch(|out| beam_load_image_from_screen(out)).map(Image) }

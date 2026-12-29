@@ -39,6 +39,7 @@ unsafe extern "C" {
     fn beam_manager_set_borderless(this: *const ManagerPtr, borderless: bool) -> bool;
     fn beam_manager_set_fullscreen(this: *const ManagerPtr, fullscreen: bool) -> bool;
     fn beam_manager_set_virtual_size(this: *const ManagerPtr, width: i32, height: i32) -> bool;
+    fn beam_manager_set_fine_height(this: *const ManagerPtr, lines: i32) -> bool;
     fn beam_manager_set_screen_shader(this: *const ManagerPtr, shader: *const RawShader) -> bool;
     fn beam_manager_save_screenshot(this: *const ManagerPtr, path: Str) -> bool;
 }
@@ -185,9 +186,26 @@ impl Manager {
         check(unsafe { beam_manager_set_virtual_size(self.0, width, height) });
     }
 
+    /// Draws the cameras that are [`set_fine`](crate::Camera3D::set_fine) with
+    /// this many lines instead of the virtual size's, in a picture of its own
+    /// behind everything else. So a world can be sharper than the text and boxes
+    /// in front of it. Positions and the mouse stay in the small picture's pixels.
+    ///
+    /// Whatever is drawn before the first of these cameras in a frame is lost
+    /// behind them. 0 turns it off, and without a virtual size it does nothing.
+    #[track_caller]
+    pub fn set_fine_height(&self, lines: i32) {
+        check(unsafe { beam_manager_set_fine_height(self.0, lines) });
+    }
+
     /// Scales the small picture up through `shader`, which is kept alive.
     /// `textureSize(texture0, 0)` is the size of that picture. Does nothing
     /// without a virtual size.
+    ///
+    /// With a [fine picture](Self::set_fine_height), a `uniform sampler2D fine`
+    /// is that and `uniform float fineDrawn` is 1 in frames that have one. The
+    /// shader has to put the two together:
+    /// `texture0.rgb + fine.rgb * (1.0 - texture0.a)`.
     #[track_caller]
     pub fn set_screen_shader(&self, shader: &Shader) {
         check(unsafe { beam_manager_set_screen_shader(self.0, shader.raw()) });

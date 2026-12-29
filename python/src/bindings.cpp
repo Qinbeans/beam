@@ -812,6 +812,7 @@ NB_MODULE(_beam, m) {
       .def("is_window_resized", &Manager::isWindowResized)
       .def("is_window_focused", &Manager::isWindowFocused)
       .def("set_virtual_size", &Manager::setVirtualSize, nb::arg("width"), nb::arg("height"))
+      .def("set_fine_height", &Manager::setFineHeight, nb::arg("lines"))
       .def(
           "set_screen_shader",
           // As a shared_ptr, so the engine keeps the program alive. The Manager's
@@ -1924,6 +1925,7 @@ NB_MODULE(_beam, m) {
       .def("set_projection", &beam::Camera3D::setProjection, nb::arg("projection"))
       .def("set_mode", &beam::Camera3D::setMode, nb::arg("mode"))
       .def("set_clear_depth", &beam::Camera3D::setClearDepth, nb::arg("clear"))
+      .def("set_fine", &beam::Camera3D::setFine, nb::arg("fine"))
       .def("get_position", &beam::Camera3D::getPosition)
       .def("get_target", &beam::Camera3D::getTarget)
       .def("get_up", &beam::Camera3D::getUp)

@@ -195,6 +195,7 @@ public:
   void setVirtualSize(int width, int height) {
     screen::setVirtualSize(width, height);
   }
+  void setFineHeight(int lines) { screen::setFineHeight(lines); }
   void setScreenShader(Shader shader, std::shared_ptr<void> keep = nullptr) {
     screen::setShader(shader, std::move(keep));
   }

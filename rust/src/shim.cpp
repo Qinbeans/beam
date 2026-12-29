@@ -892,6 +892,9 @@ bool beam_manager_set_fullscreen(const SharedManager *self, bool fullscreen) {
 bool beam_manager_set_virtual_size(const SharedManager *self, int width, int height) {
   return guard([&] { requireWindow(); (*self)->setVirtualSize(width, height); });
 }
+bool beam_manager_set_fine_height(const SharedManager *self, int lines) {
+  return guard([&] { requireWindow(); (*self)->setFineHeight(lines); });
+}
 // A null shader is none.
 bool beam_manager_set_screen_shader(const SharedManager *self, const ShaderPtr *shader) {
   return guard([&] {
