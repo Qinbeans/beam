@@ -33,6 +33,7 @@
 #include "beam/objects/button.h"
 #include "beam/objects/camera2d.h"
 #include "beam/objects/camera3d.h"
+#include "beam/objects/view3d.h"
 #include "beam/objects/checkbox.h"
 #include "beam/objects/color_bar_alpha.h"
 #include "beam/objects/color_bar_hue.h"
@@ -1772,6 +1773,7 @@ NB_MODULE(_beam, m) {
       .def("set_euler", &Object3D::setEuler, nb::arg("pitch"), nb::arg("yaw"),
            nb::arg("roll"))
       .def("set_tint", &Object3D::setTint, nb::arg("tint"))
+      .def("set_cullable", &Object3D::setCullable, nb::arg("cullable"))
       .def("get_position", &Object3D::getPosition)
       .def("get_rotation_axis", &Object3D::getRotationAxis)
       .def("get_rotation_angle", &Object3D::getRotationAngle)
@@ -1847,6 +1849,7 @@ NB_MODULE(_beam, m) {
           [](Mesh3D &self, TextureHandle &texture) { self.setTexture(texture.data); },
           nb::keep_alive<1, 2>(), nb::arg("texture"))
       .def("reset_texture", [](Mesh3D &self) { self.setTexture({}); })
+      .def("set_view", &Mesh3D::setView, nb::arg("view").none())
       .def("set_wireframe", &Mesh3D::setWireframe, nb::arg("wireframe"))
       .def("is_wireframe", &Mesh3D::isWireframe)
       .def("on_update", &Mesh3D::onUpdate, nb::arg("callback"))
@@ -1890,6 +1893,31 @@ NB_MODULE(_beam, m) {
   m.attr("CAMERA_ORBITAL") = static_cast<int>(CAMERA_ORBITAL);
   m.attr("CAMERA_FIRST_PERSON") = static_cast<int>(CAMERA_FIRST_PERSON);
   m.attr("CAMERA_THIRD_PERSON") = static_cast<int>(CAMERA_THIRD_PERSON);
+
+  nb::class_<beam::View3D, GameObject>(m, "View3D")
+      .def(nb::init<const std::string &, Vector3, Vector3, int, int>(), nb::arg("name"),
+           nb::arg("position"), nb::arg("target"), nb::arg("width"), nb::arg("height"))
+      .def("show", &beam::View3D::show, nb::arg("node"))
+      .def("clear_shown", &beam::View3D::clearShown)
+      .def("set_position", &beam::View3D::setPosition, nb::arg("position"))
+      .def("set_target", &beam::View3D::setTarget, nb::arg("target"))
+      .def("set_up", &beam::View3D::setUp, nb::arg("up"))
+      .def("set_fovy", &beam::View3D::setFovy, nb::arg("fovy"))
+      .def("set_size", &beam::View3D::setSize, nb::arg("width"), nb::arg("height"))
+      .def("set_interval", &beam::View3D::setInterval, nb::arg("frames"))
+      .def("set_area", &beam::View3D::setArea, nb::arg("area"), nb::arg("roundness"))
+      .def("set_rim", &beam::View3D::setRim, nb::arg("width"))
+      .def("set_shift", &beam::View3D::setShift, nb::arg("shift"))
+      .def("set_fine", &beam::View3D::setFine, nb::arg("fine"))
+      .def("get_position", &beam::View3D::getPosition)
+      .def("get_target", &beam::View3D::getTarget)
+      .def("get_up", &beam::View3D::getUp)
+      .def("get_fovy", &beam::View3D::getFovy)
+      .def("get_width", &beam::View3D::getWidth)
+      .def("get_height", &beam::View3D::getHeight)
+      .def("on_update", &beam::View3D::onUpdate, nb::arg("callback"))
+      .def("on_begin", &beam::View3D::onBegin, nb::arg("callback"))
+      .def("on_end", &beam::View3D::onEnd, nb::arg("callback"));
 
   nb::class_<beam::Camera3D, GameObject>(m, "Camera3D")
       .def(nb::init<const std::string &, Vector3, Vector3, Vector3, float, int, int>(),

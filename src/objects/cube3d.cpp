@@ -27,7 +27,7 @@ void Cube3D::draw(SharedManager manager) {
   GameObject::draw(manager);
   // Camera3D draws its children unconditionally, so without this setActive
   // (false) would set the flag and change nothing on screen.
-  if (!isActive())
+  if (!isActive() || culled())
     return;
 
   // DrawCubeV/DrawCubeWiresV take a position but no matrix, so they can't

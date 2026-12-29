@@ -1,5 +1,7 @@
 #include "beam/objects/object3d.h"
 
+#include "beam/core/culling.h"
+
 // raymath.h's helper functions use brace-initializers (e.g. `Matrix result =
 // { 0 };`) that trip -Wmissing-field-initializers under beam's warning
 // flags; that's a raymath.h authoring style, not a beam issue, so silence it
@@ -59,6 +61,12 @@ void Object3D::setEuler(float pitch, float yaw, float roll) {
 }
 
 void Object3D::setTint(Color tint) { this->tint = tint; }
+
+void Object3D::setCullable(bool cullable) { this->cullable = cullable; }
+
+bool Object3D::culled() const {
+  return cullable && culling::active() && !culling::visible(getBoundingBox());
+}
 
 Vector3 Object3D::getPosition() const { return position; }
 

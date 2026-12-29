@@ -4,9 +4,12 @@
 #include "beam/objects/object3d.h"
 #include "raylib.h"
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace beam {
+
+class View3D;
 
 /**
  * @brief A generated 3D primitive (sphere/cylinder/cone/torus/plane/...),
@@ -26,6 +29,10 @@ private:
   Material material;
   Texture2D texture{}; // id 0: whatever the material has
   bool wireframe;
+  std::shared_ptr<View3D> view;
+  // The mesh's own bounds, which take a walk over its vertices.
+  mutable BoundingBox bounds{};
+  mutable unsigned int boundsOf = 0; // the mesh's vaoId
 
   std::function<void(float, Mesh3D *, SharedManager)> updateCallback;
   std::function<void(Mesh3D *, SharedManager)> drawCallback;
@@ -114,6 +121,12 @@ public:
    * same way. Pass `{}` to go back to none.
    */
   void setTexture(Texture2D texture);
+  /**
+   * @brief Draw with the picture of `view` for a texture, like a lens. The mesh
+   * keeps the view; nullptr, or setTexture(), lets go of it. Its texcoords
+   * place the picture, with v = 0 at the bottom of it.
+   */
+  void setView(std::shared_ptr<View3D> view);
   /// @brief Whether wireframe rendering is enabled.
   bool isWireframe() const;
 

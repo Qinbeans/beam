@@ -132,6 +132,13 @@ void beginDraw(Color background);
 /// the small picture as ever if there is no fine one.
 void beginFine();
 void endFine();
+/// @brief How many pixels of the fine picture one of the small one is, between
+/// beginFine() and endFine(); 1 if there is no fine picture.
+float fineScale();
+/// @brief Around drawing into a texture of one's own in the middle of a frame.
+/// Not inside a camera.
+void beginOffscreen(RenderTexture2D target);
+void endOffscreen();
 void endDraw();
 /// @brief Forget everything set here. Before the window closes.
 void shutdown();

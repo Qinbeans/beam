@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.15)
-project(Beam VERSION 1.9.0 LANGUAGES CXX)
+project(Beam VERSION 1.10.0 LANGUAGES CXX)
 
 # Nothing in src/, include/beam/, or python/src/bindings.cpp needs a C++20
 # language feature, so stay on C++17 project-wide. In particular: under strict
@@ -135,6 +135,7 @@ set(BEAM_CORE_SOURCES
     src/core/app.cpp
     src/core/logger.cpp
     src/core/screen.cpp
+    src/core/culling.cpp
     src/core/websocket_client.cpp
     src/core/raygui_impl.cpp
 )
@@ -192,6 +193,7 @@ set(BEAM_OBJECTS_SOURCES
     src/objects/audio_source.cpp
     src/objects/music_player.cpp
     src/objects/mesh3d.cpp
+    src/objects/view3d.cpp
     src/objects/model3d.cpp
 )
 

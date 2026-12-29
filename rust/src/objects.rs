@@ -94,6 +94,9 @@ unsafe extern "C" {
         path: Str,
         out: *mut *mut NodePtr,
     ) -> bool;
+    fn beam_Mesh3D_set_view(this: *const NodePtr, view: *const NodePtr) -> bool;
+    fn beam_View3D_show(this: *const NodePtr, node: *const NodePtr) -> bool;
+    fn beam_View3D_clear_shown(this: *const NodePtr);
     fn beam_Camera3D_remove(this: *const NodePtr, child: *const NodePtr, out: *mut bool) -> bool;
 }
 
@@ -250,6 +253,14 @@ impl Mesh3D {
         attempt(unsafe { beam_Mesh3D_set_texture(self.raw(), manager.raw(), Str::new(name)) })
     }
 
+    /// Draws this node with the picture of `view` for a texture, like a lens,
+    /// placed by the mesh's texcoords with v = 0 at the bottom of the picture.
+    /// The node keeps the view; [`reset_texture`](Self::reset_texture) lets go.
+    #[track_caller]
+    pub fn set_view(&self, view: &View3D) {
+        check(unsafe { beam_Mesh3D_set_view(self.raw(), view.raw()) });
+    }
+
     pub fn reset_texture(&self) {
         unsafe { beam_Mesh3D_reset_texture(self.raw()) }
     }
@@ -281,6 +292,21 @@ impl Model3D {
         attempt(unsafe {
             beam_Model3D_load_animations(self.raw(), manager.raw(), Str::new(animation_path))
         })
+    }
+}
+
+impl View3D {
+    /// Shows `node` in this view: a `Camera3D`'s children, or else the node
+    /// itself. The view does not keep it alive.
+    #[track_caller]
+    pub fn show(&self, node: &impl AsRef<GameObject>) -> &Self {
+        check(unsafe { beam_View3D_show(self.raw(), node.as_ref().raw()) });
+        self
+    }
+
+    /// Shows nothing any more.
+    pub fn clear_shown(&self) {
+        unsafe { beam_View3D_clear_shown(self.raw()) }
     }
 }
 

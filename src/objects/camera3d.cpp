@@ -101,6 +101,17 @@ void Camera3D::draw(SharedManager manager) {
   }
 }
 
+void Camera3D::drawChildren(SharedManager manager) {
+  ++walking;
+  // By index, and holding the child: it may add to or take from the camera.
+  for (size_t i = 0; i < buffer.size(); i++) {
+    if (std::shared_ptr<GameObject> child = buffer[i])
+      child->draw(manager);
+  }
+  --walking;
+  compact();
+}
+
 void Camera3D::setPosition(Vector3 position) { camera.position = position; }
 
 void Camera3D::setTarget(Vector3 target) { camera.target = target; }

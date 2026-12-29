@@ -1,6 +1,6 @@
 [package]
 name = "beam-engine"
-version = "1.9.0"
+version = "1.10.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Rust bindings for the beam game engine"
@@ -19,3 +19,7 @@ cmake = "0.1.58"
 [[example]]
 name = "rust_demo"
 path = "../examples/rust_demo/main.rs"
+
+[[example]]
+name = "rust_scope"
+path = "../examples/rust_scope/main.rs"

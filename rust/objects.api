@@ -659,6 +659,10 @@ class Object3D : GameObject
   set_pivot(pivot: Vector3)
   set_euler(pitch: f32, yaw: f32, roll: f32)
   set_tint(tint: Color)
+  /// Whether a `View3D` that does not see this object's bounding box may leave
+  /// it out. On by default; turn it off for what a vertex shader puts somewhere
+  /// else than its mesh says.
+  set_cullable(cullable: bool)
   get_position() -> Vector3
   get_rotation_axis() -> Vector3
   get_rotation_angle() -> f32
@@ -712,6 +716,48 @@ class Model3D : Object3D
   on_draw(event)
 
 /// Draws its children in 3D.
+/// A second view of the 3D world, from a camera of its own, into a small
+/// picture of its own: a scope's glass, a mirror, a screen on a wall. It draws
+/// what it is told to `show`, into `width` by `height` pixels, so only those are
+/// paid for. Put the picture on a lens with `Mesh3D::set_view`, or draw it on
+/// the screen with `set_area`.
+///
+/// Add it to a scene, not to a camera, and before the camera that holds its
+/// lens. Set inactive it costs nothing and keeps its last picture.
+class View3D : GameObject
+  new(name: str, position: Vector3, target: Vector3, width: i32, height: i32)
+  set_position(position: Vector3)
+  set_target(target: Vector3)
+  set_up(up: Vector3)
+  /// The field of view from top to bottom, in degrees: small to enlarge.
+  set_fovy(fovy: f32)
+  set_size(width: i32, height: i32)
+  /// Takes a new picture every `frames` frames only; 1 is every frame.
+  set_interval(frames: i32)
+  /// Draws the picture on the screen, in the pixels of the virtual size. Zero
+  /// wide, the default, draws none. A `roundness` of 0 has square corners and 1
+  /// is as round as can be: a circle if the area is a square.
+  set_area(area: Rectangle, roundness: f32)
+  /// Darkens the area towards its edge, over this part of its half size.
+  set_rim(width: f32)
+  /// For an eye that is not in line: moves the picture in its area by this part
+  /// of the area's size, right and down, with the shadow from the other side.
+  set_shift(shift: Vector2)
+  /// Draws the area into the fine picture, see `Camera3D::set_fine`.
+  set_fine(fine: bool)
+  get_position() -> Vector3
+  get_target() -> Vector3
+  get_up() -> Vector3
+  get_fovy() -> f32
+  get_width() -> i32
+  get_height() -> i32
+  /// Called before a picture is taken, to set what differs in it: the uniforms
+  /// of shaders, say. Not called in frames that take none.
+  on_begin(event)
+  /// Called after it, to set things back.
+  on_end(event)
+  on_update(update)
+
 class Camera3D : GameObject
   container
   new(name: str, position: Vector3, target: Vector3)

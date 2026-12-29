@@ -1,5 +1,7 @@
 #include "beam/objects/mesh3d.h"
 
+#include "beam/objects/view3d.h"
+
 // raymath.h's helper functions use brace-initializers (e.g. `Matrix result =
 // { 0 };`) that trip -Wmissing-field-initializers under beam's warning
 // flags; that's a raymath.h authoring style, not a beam issue, so silence it
@@ -44,7 +46,7 @@ void Mesh3D::draw(SharedManager manager) {
   GameObject::draw(manager);
   // Camera3D draws its children unconditionally, so without this setActive
   // (false) would set the flag and change nothing on screen.
-  if (!isActive())
+  if (!isActive() || culled())
     return;
 
   // The maps are shared by everything drawn from this cache key (a Material
@@ -52,8 +54,9 @@ void Mesh3D::draw(SharedManager manager) {
   MaterialMap &diffuse = material.maps[MATERIAL_MAP_DIFFUSE];
   diffuse.color = getTint();
   Texture2D shared = diffuse.texture;
-  if (texture.id != 0)
-    diffuse.texture = texture;
+  Texture2D own = view ? view->getTexture() : texture;
+  if (own.id != 0)
+    diffuse.texture = own;
 
   Matrix transform = getWorldMatrix();
 
@@ -104,18 +107,31 @@ void Mesh3D::setMesh(SharedManager manager, const std::string &cacheKey,
   // refers to the freed one.
   manager->setAsset<Mesh>(meshKey, newMesh);
   mesh = manager->getAsset<Mesh>(meshKey);
+  boundsOf = 0;
 }
 
 void Mesh3D::setWireframe(bool wireframe) { this->wireframe = wireframe; }
 
 void Mesh3D::setShader(Shader shader) { material.shader = shader; }
 
-void Mesh3D::setTexture(Texture2D texture) { this->texture = texture; }
+void Mesh3D::setTexture(Texture2D texture) {
+  this->texture = texture;
+  view = nullptr;
+}
+
+void Mesh3D::setView(std::shared_ptr<View3D> view) {
+  texture = {};
+  this->view = std::move(view);
+}
 
 bool Mesh3D::isWireframe() const { return wireframe; }
 
 BoundingBox Mesh3D::getBoundingBox() const {
-  return transformBoundingBox(GetMeshBoundingBox(mesh));
+  if (boundsOf != mesh.vaoId) {
+    bounds = GetMeshBoundingBox(mesh);
+    boundsOf = mesh.vaoId;
+  }
+  return transformBoundingBox(bounds);
 }
 
 void Mesh3D::onUpdate(

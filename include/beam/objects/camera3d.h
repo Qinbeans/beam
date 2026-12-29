@@ -131,6 +131,9 @@ public:
    */
   void draw(SharedManager) override;
 
+  /// @brief Draw the children only, with whatever camera is in use: for View3D.
+  void drawChildren(SharedManager);
+
   /// @brief Set the camera's world-space position (eye).
   void setPosition(Vector3);
   /// @brief Set the point the camera looks at.
