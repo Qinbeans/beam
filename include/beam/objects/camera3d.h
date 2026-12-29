@@ -47,6 +47,7 @@ private:
   void compact();
 
   bool clearsDepth = false;
+  bool fine = false;
 
   std::function<void(float, Camera3D *, SharedManager)> updateCallback;
   std::function<void(Camera3D *, SharedManager)> drawCallback;
@@ -152,6 +153,12 @@ public:
    * never cut off by a wall they stand against. Off by default.
    */
   void setClearDepth(bool clear);
+
+  /**
+   * @brief Draw into the fine picture, if there is one: see
+   * screen::setFineHeight(). Off by default.
+   */
+  void setFine(bool fine);
 
   /// @brief Get the camera's world-space position (eye).
   Vector3 getPosition() const;

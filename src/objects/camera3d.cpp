@@ -76,6 +76,8 @@ void Camera3D::draw(SharedManager manager) {
   if (!isActive())
     return;
 
+  if (fine)
+    screen::beginFine();
   BeginMode3D(camera);
   if (clearsDepth) {
     // rlgl only clears depth together with colour, so mask the colour off.
@@ -91,6 +93,8 @@ void Camera3D::draw(SharedManager manager) {
   --walking;
   compact();
   EndMode3D();
+  if (fine)
+    screen::endFine();
 
   if (drawCallback) {
     drawCallback(this, manager);
@@ -108,6 +112,8 @@ void Camera3D::setFovy(float fovy) { camera.fovy = fovy; }
 void Camera3D::setProjection(int projection) { camera.projection = projection; }
 
 void Camera3D::setClearDepth(bool clear) { clearsDepth = clear; }
+
+void Camera3D::setFine(bool fine) { this->fine = fine; }
 
 void Camera3D::setMode(int mode) { this->mode = mode; }
 

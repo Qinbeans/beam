@@ -31,11 +31,30 @@ namespace screen {
 void setVirtualSize(int width, int height);
 
 /**
+ * @brief Draw the cameras that ask for it, see Camera3D::setFine(), at this many
+ * lines instead of the virtual size's, in a picture of its own behind everything
+ * else. So a world can be sharper than the text and boxes in front of it.
+ *
+ * Positions, the mouse and width()/height() stay in the small picture's pixels.
+ * Whatever is drawn before the first of these cameras in a frame is lost behind
+ * them. A frame without any is drawn as if this were off.
+ *
+ * @param lines Height in pixels, or 0 to draw everything at the virtual size.
+ *   Without a virtual size it does nothing.
+ */
+void setFineHeight(int lines);
+
+/**
  * @brief Scale the small picture up through `shader`. Without a virtual size it
  * does nothing.
  *
  * It runs once per pixel of the *window*; `textureSize(texture0, 0)` is the
  * size of the small picture.
+ *
+ * With a fine picture (setFineHeight()), a `uniform sampler2D fine` is that and
+ * `uniform float fineDrawn` is 1 in frames that have one, else 0. The shader has
+ * to put the two together, `texture0.rgb + fine.rgb * (1.0 - texture0.a)`, as
+ * the small picture's colours are multiplied by its alpha already then.
  * @param keep Held for as long as the shader is in use.
  */
 void setShader(Shader shader, std::shared_ptr<void> keep = nullptr);
@@ -47,7 +66,8 @@ int width();
 int height();
 
 /// @brief Read back what has been drawn so far this frame, at width() by
-/// height(). Without the shader, which runs after everything is drawn.
+/// height(), or as large as the fine picture in a frame that has one. Without the
+/// shader, which runs after everything is drawn.
 Image capture();
 
 /// @brief Save the next finished frame as the window shows it, with everything
@@ -108,6 +128,10 @@ std::string openGLVersion();
 void beginFrame();
 /// @brief Around the frame's drawing, inside BeginDrawing/EndDrawing.
 void beginDraw(Color background);
+/// @brief Around the drawing of a camera that is setFine(). Everything goes to
+/// the small picture as ever if there is no fine one.
+void beginFine();
+void endFine();
 void endDraw();
 /// @brief Forget everything set here. Before the window closes.
 void shutdown();

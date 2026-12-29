@@ -24,6 +24,7 @@ struct State {
   // As asked for; a height of 0 means drawing straight to the window.
   int wantedWidth = 0;
   int wantedHeight = 0;
+  int fineLines = 0; // of the fine picture, or 0 for none
 
   // Worked out from that and the window by layOut().
   int width = 0;
@@ -34,9 +35,15 @@ struct State {
   RenderTexture2D texture{};
   bool drawing = false; // whether `texture` is being drawn to
 
+  RenderTexture2D fine{};
+  bool fineDrawn = false; // whether anything was drawn to it this frame
+  Color background{};     // of this frame
+
   Shader shader{};
   std::shared_ptr<void> shaderOwner;
   bool hasShader = false;
+  int fineAt = -1; // its uniforms
+  int fineDrawnAt = -1;
 
   std::string screenshot;
 
@@ -87,10 +94,50 @@ void layOut() {
   SetMouseScale(state.mouseScale.x, state.mouseScale.y);
 }
 
-void unloadTexture() {
-  if (state.texture.id != 0)
-    UnloadRenderTexture(state.texture);
-  state.texture = {};
+void unload(RenderTexture2D &texture) {
+  if (texture.id != 0)
+    UnloadRenderTexture(texture);
+  texture = {};
+}
+
+void unloadTextures() {
+  unload(state.texture);
+  unload(state.fine);
+}
+
+void fit(RenderTexture2D &texture, int width, int height) {
+  if (texture.texture.width == width && texture.texture.height == height)
+    return;
+  unload(texture);
+  texture = LoadRenderTexture(width, height);
+  SetTextureFilter(texture.texture, TEXTURE_FILTER_POINT);
+}
+
+// Draw on something transparent and get its alpha right, for laying it over
+// something else. raylib's own blending would multiply alpha by itself.
+void blendForLayer() {
+  rlSetBlendFactorsSeparate(RL_SRC_ALPHA, RL_ONE_MINUS_SRC_ALPHA, RL_ONE,
+                            RL_ONE_MINUS_SRC_ALPHA, RL_FUNC_ADD, RL_FUNC_ADD);
+  rlSetBlendMode(RL_BLEND_CUSTOM_SEPARATE);
+}
+
+// Copy a picture to `target`, upside down, as OpenGL keeps it.
+void copy(const Texture2D &picture, Rectangle target) {
+  Rectangle source{0.0f, 0.0f, static_cast<float>(picture.width),
+                   -static_cast<float>(picture.height)};
+  DrawTexturePro(picture, source, target, {0.0f, 0.0f}, 0.0f, WHITE);
+}
+
+// The fine picture with the small one over it, without a shader.
+void layPictures(Rectangle target) {
+  rlDrawRenderBatchActive();
+  rlDisableColorBlend();
+  copy(state.fine.texture, target);
+  rlDrawRenderBatchActive();
+  rlEnableColorBlend();
+  BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
+  copy(state.texture.texture, target);
+  EndBlendMode();
 }
 
 // glGetString through raylib's loader; `name` is a GL enum. raylib exposes
@@ -281,8 +328,12 @@ void setVirtualSize(int width, int height) {
   layOut();
 }
 
+void setFineHeight(int lines) { state.fineLines = std::max(lines, 0); }
+
 void setShader(Shader shader, std::shared_ptr<void> keep) {
   state.shader = shader;
+  state.fineAt = GetShaderLocation(shader, "fine");
+  state.fineDrawnAt = GetShaderLocation(shader, "fineDrawn");
   state.shaderOwner = std::move(keep);
   state.hasShader = true;
 }
@@ -301,6 +352,21 @@ Image capture() {
   if (!state.drawing)
     return LoadImageFromScreen();
   Image image{};
+  if (state.fineDrawn) {
+    const Texture2D &fine = state.fine.texture;
+    RenderTexture2D both = LoadRenderTexture(fine.width, fine.height);
+    EndTextureMode();
+    BeginTextureMode(both);
+    layPictures({0.0f, 0.0f, static_cast<float>(fine.width),
+                 static_cast<float>(fine.height)});
+    EndTextureMode();
+    image = LoadImageFromTexture(both.texture);
+    ImageFlipVertical(&image);
+    UnloadRenderTexture(both);
+    BeginTextureMode(state.texture);
+    blendForLayer();
+    return image;
+  }
   image.width = state.texture.texture.width;
   image.height = state.texture.texture.height;
   image.mipmaps = 1;
@@ -411,43 +477,79 @@ void beginFrame() {
 }
 
 void beginDraw(Color background) {
+  state.fineDrawn = false;
+  state.background = background;
   if (!isVirtual()) {
-    unloadTexture();
+    unloadTextures();
     ClearBackground(background);
     return;
   }
-  if (state.texture.texture.width != state.width ||
-      state.texture.texture.height != state.height) {
-    unloadTexture();
-    state.texture = LoadRenderTexture(state.width, state.height);
-    SetTextureFilter(state.texture.texture, TEXTURE_FILTER_POINT);
-  }
+  fit(state.texture, state.width, state.height);
   ClearBackground(BLACK);
   BeginTextureMode(state.texture);
   state.drawing = true;
   ClearBackground(background);
 }
 
+void beginFine() {
+  if (!state.drawing || state.fineLines == 0)
+    return;
+  if (!state.fineDrawn) {
+    float shape = state.target.width / std::max(state.target.height, 1.0f);
+    float width = static_cast<float>(state.fineLines) * shape;
+    fit(state.fine, std::max(static_cast<int>(std::lround(width)), 1),
+        state.fineLines);
+  }
+  EndTextureMode();
+  rlSetBlendMode(RL_BLEND_ALPHA);
+  BeginTextureMode(state.fine);
+  if (!state.fineDrawn)
+    ClearBackground(state.background);
+}
+
+void endFine() {
+  if (!state.drawing || state.fineLines == 0)
+    return;
+  EndTextureMode();
+  BeginTextureMode(state.texture);
+  if (!state.fineDrawn)
+    ClearBackground(BLANK); // the background is behind the fine picture now
+  state.fineDrawn = true;
+  blendForLayer();
+}
+
 void endDraw() {
   if (state.drawing) {
     EndTextureMode();
     state.drawing = false;
+    rlSetBlendMode(RL_BLEND_ALPHA);
 
-    const Texture2D &picture = state.texture.texture;
-    // Upside down, as OpenGL keeps it.
-    Rectangle source{0.0f, 0.0f, static_cast<float>(picture.width),
-                     -static_cast<float>(picture.height)};
-    if (state.hasShader)
+    if (state.hasShader) {
+      if (state.fineDrawnAt >= 0) {
+        float drawn = state.fineDrawn ? 1.0f : 0.0f;
+        SetShaderValue(state.shader, state.fineDrawnAt, &drawn,
+                       SHADER_UNIFORM_FLOAT);
+      }
       BeginShaderMode(state.shader);
-    // Anything translucent left its alpha in the picture. It has been blended
-    // already, so copy the colours as they are.
-    rlDrawRenderBatchActive();
-    rlDisableColorBlend();
-    DrawTexturePro(picture, source, state.target, {0.0f, 0.0f}, 0.0f, WHITE);
-    rlDrawRenderBatchActive();
-    rlEnableColorBlend();
-    if (state.hasShader)
+      if (state.fineDrawn && state.fineAt >= 0)
+        SetShaderValueTexture(state.shader, state.fineAt, state.fine.texture);
+      // Anything translucent left its alpha in the picture. It has been blended
+      // already, so copy the colours as they are. BeginShaderMode() has drawn
+      // what came before, and drawing now would forget the texture.
+      rlDisableColorBlend();
+      copy(state.texture.texture, state.target);
+      rlDrawRenderBatchActive();
+      rlEnableColorBlend();
       EndShaderMode();
+    } else if (state.fineDrawn) {
+      layPictures(state.target);
+    } else {
+      rlDrawRenderBatchActive();
+      rlDisableColorBlend();
+      copy(state.texture.texture, state.target);
+      rlDrawRenderBatchActive();
+      rlEnableColorBlend();
+    }
   }
   if (!state.screenshot.empty())
     takeScreenshot();
@@ -457,7 +559,7 @@ void endDraw() {
 
 void shutdown() {
   if (IsWindowReady())
-    unloadTexture();
+    unloadTextures();
   state = {}; // drops the shader, while there still is a window to unload it from
 }
 

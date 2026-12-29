@@ -68,6 +68,7 @@ fn window() {
     meshes_and_shaders();
     textures_and_depth();
     virtual_size();
+    fine_picture();
     mouse_and_window();
     frame_limit();
     screens();
@@ -475,7 +476,7 @@ fn pixel(image: &Image, x: i32, y: i32) -> [u8; 3] {
 /// Adds a node that takes a picture once everything else is drawn, and keeps
 /// the last. It also counts down to closing the window, which [`play`] cannot do
 /// twice with one app.
-fn show(app: &App, frames: u32, nodes: &[&Camera3D]) -> Image {
+fn show(app: &App, frames: u32, nodes: &[&dyn AsRef<Node>]) -> Image {
     struct Shoot(Rc<RefCell<Option<Image>>>);
     impl NodeBehavior for Shoot {
         fn draw(&mut self, _: &Node, _: &Manager) {
@@ -485,7 +486,7 @@ fn show(app: &App, frames: u32, nodes: &[&Camera3D]) -> Image {
     let shot = Rc::new(RefCell::new(None));
     let scene = Scene::new("scene");
     for node in nodes {
-        scene.add(*node);
+        scene.add((*node).as_ref());
     }
     app.get_event()
         .add(&Node::with_behavior("shoot", Shoot(shot.clone())));
@@ -592,6 +593,75 @@ fn virtual_size() {
         "through the shader"
     );
     assert_eq!(pixel(&full, 1, full.height() / 2), [0, 0, 0], "a bar");
+}
+
+fn fine_picture() {
+    // Through the engine's own way of putting the two together, and a shader's.
+    // Without a camera for it, it is as if there were no fine picture.
+    for (shaded, is_fine) in [(false, true), (true, true), (true, false)] {
+        let app = open();
+        let manager = app.get_manager();
+        manager.set_virtual_size(40, 30);
+        manager.set_fine_height(60);
+        manager.set_background_color(Color::new(0, 0, 255, 255));
+        if shaded {
+            let both = load_shader_from_memory(
+                None,
+                Some(
+                    "#version 330\nin vec2 fragTexCoord; uniform sampler2D texture0;\n\
+                     uniform sampler2D fine; uniform float fineDrawn; out vec4 color;\n\
+                     void main() { vec4 small = texture(texture0, fragTexCoord);\n\
+                     vec3 world = texture(fine, fragTexCoord).rgb * fineDrawn;\n\
+                     color = vec4(small.rgb + world * (1.0 - small.a), 1.0); }",
+                ),
+            )
+            .unwrap();
+            manager.set_screen_shader(&both);
+        }
+
+        let eye = Vector3::new(0.0, 0.0, 2.0);
+        let square = Mesh3D::new(&manager, "square", "square", square(), Vector3::default());
+        square.set_tint(Color::new(255, 0, 0, 255));
+        let world = Camera3D::new("world", eye, Vector3::default());
+        world.set_fine(is_fine);
+        world.add(&square);
+
+        // Half of what is behind it, over the left of the square and what is beside it.
+        let none = Color::default();
+        let half = Color::new(0, 255, 0, 128);
+        let (at, size) = (Vector2::new(0.0, 0.0), Vector2::new(20.0, 30.0));
+        let pad = Padding::default();
+        let glass = Button::new("", 10.0, 1.0, at, size, pad, half, none, half, none);
+
+        let file = std::env::temp_dir().join(format!("beam-rust-fine-{}.png", std::process::id()));
+        manager.save_screenshot(file.to_str().unwrap());
+        let image = show(&app, 2, &[&world, &glass]);
+        let size = (manager.get_screen_width(), manager.get_screen_height());
+        assert_eq!(size, (40, 30));
+        let size = (image.width(), image.height());
+        assert_eq!(size, if is_fine { (80, 60) } else { (40, 30) });
+        let full = load_image(file.to_str().unwrap()).unwrap();
+        std::fs::remove_file(file).unwrap();
+        for seen in [&image, &full] {
+            // The window can have bars at its sides.
+            let at = |x: f32| {
+                let high = seen.height() as f32;
+                let x = seen.width() as f32 / 2.0 + (x - 0.5) * high * 4.0 / 3.0;
+                pixel(seen, x as i32, seen.height() / 2)
+            };
+            assert_eq!(at(0.55), RED);
+            assert_eq!(at(0.98), BLUE);
+            let near = |seen: [u8; 3], wanted: [u8; 3]| {
+                let mut both = seen.iter().zip(wanted);
+                assert!(
+                    both.all(|(a, b)| a.abs_diff(b) < 3),
+                    "{seen:?} is not {wanted:?}"
+                );
+            };
+            near(at(0.45), [127, 128, 0]);
+            near(at(0.02), [0, 128, 127]);
+        }
+    }
 }
 
 fn mouse_and_window() {

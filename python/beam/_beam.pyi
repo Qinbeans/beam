@@ -452,10 +452,21 @@ class Manager:
         bars where the shapes differ. A height of 0 turns it off.
         """
         ...
+    def set_fine_height(self, lines: int) -> None:
+        """Draw the cameras that are `set_fine` with this many lines, behind the rest.
+
+        Positions and the mouse stay in the small picture's pixels. Whatever is
+        drawn before the first of these cameras in a frame is lost behind them. 0
+        turns it off, and without a virtual size it does nothing.
+        """
+        ...
     def set_screen_shader(self, shader: Shader) -> None:
         """Scale the small picture up through `shader`, which is kept alive.
 
-        Does nothing without a virtual size.
+        Does nothing without a virtual size. With a fine picture, `uniform
+        sampler2D fine` is that and `uniform float fineDrawn` is 1 in frames that
+        have one; the shader has to put the two together, as `texture0.rgb +
+        fine.rgb * (1.0 - texture0.a)`.
         """
         ...
     def reset_screen_shader(self) -> None:
@@ -3054,6 +3065,9 @@ class Camera3D(GameObject):
         ...
     def set_clear_depth(self, clear: bool) -> None:
         """Draw in front of everything drawn earlier in the frame."""
+        ...
+    def set_fine(self, fine: bool) -> None:
+        """Draw into the fine picture, see `Manager.set_fine_height`."""
         ...
     def get_position(self) -> Vector3:
         """Return the position."""
