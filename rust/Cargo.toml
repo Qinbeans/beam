@@ -19,3 +19,7 @@ cmake = "0.1.58"
 [[example]]
 name = "rust_demo"
 path = "../examples/rust_demo/main.rs"
+
+[[example]]
+name = "rust_scope"
+path = "../examples/rust_scope/main.rs"

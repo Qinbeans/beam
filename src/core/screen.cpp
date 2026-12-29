@@ -518,6 +518,28 @@ void endFine() {
   blendForLayer();
 }
 
+float fineScale() {
+  if (!state.drawing || state.fineLines == 0)
+    return 1.0f;
+  return static_cast<float>(state.fineLines) / static_cast<float>(state.height);
+}
+
+void beginOffscreen(RenderTexture2D target) {
+  if (state.drawing)
+    EndTextureMode();
+  rlSetBlendMode(RL_BLEND_ALPHA);
+  BeginTextureMode(target);
+}
+
+void endOffscreen() {
+  EndTextureMode();
+  if (!state.drawing)
+    return;
+  BeginTextureMode(state.texture);
+  if (state.fineDrawn)
+    blendForLayer();
+}
+
 void endDraw() {
   if (state.drawing) {
     EndTextureMode();

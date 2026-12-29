@@ -31,6 +31,9 @@ private:
   float frameA;
   float frameB;
   float blend;
+  // The model's own bounds, which take a walk over its vertices.
+  mutable BoundingBox bounds{};
+  mutable bool hasBounds = false;
   bool crossfading;
   float blendDuration;
   float blendElapsed;

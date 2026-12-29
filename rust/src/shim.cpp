@@ -73,6 +73,7 @@
 #include "beam/objects/toggle_slider.h"
 #include "beam/objects/value_box.h"
 #include "beam/objects/value_box_float.h"
+#include "beam/objects/view3d.h"
 #include "beam/objects/window_box.h"
 #include "beam/scene/scene.h"
 #include "beam/scene/scene_manager.h"
@@ -1220,6 +1221,21 @@ bool beam_Mesh3D_set_shader(const NodePtr *self, const ShaderPtr *shader) {
     requireWindow();
     as<RustMesh3D>(self).useShader(shader ? *shader : nullptr);
   });
+}
+
+bool beam_Mesh3D_set_view(const NodePtr *self, const NodePtr *view) {
+  return guard([&] {
+    as<RustMesh3D>(self).setView(std::static_pointer_cast<beam::View3D>(*view));
+  });
+}
+
+bool beam_View3D_show(const NodePtr *self, const NodePtr *node) {
+  return guard([&] {
+    as<beam::View3D>(self).show(std::static_pointer_cast<beam::GameObject>(*node));
+  });
+}
+void beam_View3D_clear_shown(const NodePtr *self) {
+  as<beam::View3D>(self).clearShown();
 }
 
 // By name, so that the manager owns the texture for as long as this node, which

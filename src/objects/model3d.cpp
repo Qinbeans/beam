@@ -38,7 +38,8 @@ void Model3D::draw(SharedManager manager) {
   GameObject::draw(manager);
   // Camera3D draws its children unconditionally, so without this setActive
   // (false) would set the flag and change nothing on screen.
-  if (!isActive())
+  // An animation may take it out of the bounds of its rest pose.
+  if (!isActive() || (animations == nullptr && culled()))
     return;
 
   // DrawModelEx can only express an axis/angle transform, which cannot carry a
@@ -114,7 +115,11 @@ void Model3D::setWireframe(bool wireframe) { this->wireframe = wireframe; }
 bool Model3D::isWireframe() const { return wireframe; }
 
 BoundingBox Model3D::getBoundingBox() const {
-  return transformBoundingBox(GetModelBoundingBox(model));
+  if (!hasBounds) {
+    bounds = GetModelBoundingBox(model);
+    hasBounds = true;
+  }
+  return transformBoundingBox(bounds);
 }
 
 RayCollision Model3D::checkRayCollision(Ray ray) const {

@@ -56,6 +56,39 @@ compositor chooses, for which beam changes the GLFW that comes with raylib
 installed raylib instead of the one beam builds, borderless covers what raylib picks. C++ and Python
 have the same methods (`setMonitor` and so on in C++).
 
+## A second view: scopes, mirrors, screens
+
+A `View3D` draws the world again from a camera of its own into a small picture, so that only the
+glass of a scope shows it enlarged while the rest stays as it is.
+
+```rust
+let view = View3D::new("glass", eye, target, 128, 128); // as many pixels as the glass covers
+view.set_fovy(4.0);                   // a small field of view enlarges
+view.show(&world);                    // a camera's children; the gun's camera is left out
+lens.set_view(&view);                 // a mesh that belongs to the gun
+scene.add(&world);
+scene.add(&view);                     // before the camera that holds its lens
+scene.add(&hands);
+```
+
+![The glass shows the target enlarged](examples/rust_scope/scope.png)
+
+- The picture is upside down, as OpenGL keeps it: give the lens texcoords with `v = 0` at the bottom.
+  Rim, shadow, thermal colours and the like are then up to the shader of the lens.
+- `set_area` draws it flat on the screen instead, as a circle or rounded box, with `set_rim` and
+  `set_shift` (for an eye that is not in line).
+- `on_begin` and `on_end` run around each picture: set there whatever uniforms differ in it, such as
+  the size or the place of the eye that a shader works with.
+- Only meshes, models and cubes within the narrow view are drawn for it. For what a vertex shader
+  puts elsewhere than its mesh says, call `set_cullable(false)`. Draw callbacks of the nodes shown run
+  once more for each picture.
+- `set_interval(2)` takes a new picture every second frame, a smaller size a coarser one, and
+  `set_active(false)` costs nothing.
+
+It draws into a texture, not through a stencil or scissor: raylib's render textures have no stencil
+and a scissor only cuts rectangles, while a texture follows any mesh. C++ and Python have the same
+class. See [examples/rust_scope](examples/rust_scope/main.rs).
+
 ## Building the C++ library and examples
 
 Requires CMake 3.15+ and a C++17 compiler. raylib, ASIO, and websocketpp are fetched

@@ -23,6 +23,10 @@ protected:
   Vector3 scale;
   Vector3 pivot;
   Color tint;
+  bool cullable = true;
+
+  /// @brief Whether to leave this object out of the View3D that is being drawn.
+  bool culled() const;
 
   /**
    * @brief Expand a local-space bounding box into the axis-aligned world-space
@@ -63,6 +67,13 @@ public:
   void setScale(Vector3);
   /// @brief Set the color multiplier applied when drawing.
   void setTint(Color);
+
+  /**
+   * @brief Whether a View3D that does not see this object's bounding box may
+   * leave it out. On by default; turn it off for what a vertex shader puts
+   * somewhere else than its mesh says.
+   */
+  void setCullable(bool cullable);
 
   /**
    * @brief Set the local-space point that rotation and scale happen around,

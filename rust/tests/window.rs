@@ -69,6 +69,7 @@ fn window() {
     textures_and_depth();
     virtual_size();
     fine_picture();
+    second_view();
     mouse_and_window();
     frame_limit();
     screens();
@@ -471,6 +472,67 @@ fn pixel(image: &Image, x: i32, y: i32) -> [u8; 3] {
     image.pixels().unwrap()[start..start + 3]
         .try_into()
         .unwrap()
+}
+
+/// A view of its own, into a lens on a mesh and flat on the screen.
+fn second_view() {
+    let app = open();
+    let manager = app.get_manager();
+    manager.set_virtual_size(160, 120);
+    manager.set_background_color(Color::new(0, 0, 255, 255));
+
+    let eye = Vector3::new(0.0, 0.0, 5.0);
+    let drawn = |mesh: &Mesh3D| {
+        let count = Rc::new(Cell::new(0));
+        let counted = count.clone();
+        mesh.on_draw(move |_, _| counted.set(counted.get() + 1));
+        count
+    };
+    let green = |name: &str, position| {
+        let mesh = Mesh3D::new(&manager, name, "square", square(), position);
+        mesh.set_tint(Color::new(0, 255, 0, 255));
+        mesh
+    };
+    let world = Camera3D::new("world", eye, Vector3::default());
+    let ahead = green("ahead", Vector3::default());
+    // Far to the side of what either camera sees.
+    let aside = green("aside", Vector3::new(100.0, 0.0, 0.0));
+    let kept = green("kept", Vector3::new(-100.0, 0.0, 0.0));
+    kept.set_cullable(false);
+    let draws = [drawn(&ahead), drawn(&aside), drawn(&kept)];
+    world.add(&ahead);
+    world.add(&aside);
+    world.add(&kept);
+
+    // Narrow enough that the square fills its picture.
+    let view = View3D::new("view", eye, Vector3::default(), 32, 32);
+    view.set_fovy(10.0);
+    view.show(&world);
+    view.set_area(Rectangle::new(0.0, 0.0, 40.0, 40.0), 1.0);
+    view.set_interval(3);
+    let taken = Rc::new(Cell::new((0, 0)));
+    let (begun, ended) = (taken.clone(), taken.clone());
+    view.on_begin(move |_, _| begun.set((begun.get().0 + 1, begun.get().1)));
+    view.on_end(move |_, _| ended.set((ended.get().0, ended.get().1 + 1)));
+
+    let hands = Camera3D::new("hands", eye, Vector3::default());
+    hands.set_clear_depth(true);
+    let lens = green("lens", Vector3::new(2.0, -1.5, 0.0));
+    lens.set_tint(Color::new(255, 255, 255, 255));
+    lens.set_scale(Vector3::new(0.2, 0.2, 0.2));
+    lens.set_view(&view);
+    hands.add(&lens);
+
+    let image = show(&app, 6, &[&world, &view, &hands]);
+    // Frames 0 and 3.
+    assert_eq!(taken.get(), (2, 2));
+    // The world camera draws all three in every frame; the view leaves one out.
+    assert_eq!(draws.map(|count| count.get()), [8, 6, 8]);
+    // Beside the world's square: the lens, and the middle of the round area,
+    // but not the corner outside of it.
+    assert_eq!(pixel(&image, 138, 103), GREEN);
+    assert_eq!(pixel(&image, 20, 20), GREEN);
+    assert_eq!(pixel(&image, 1, 1), BLUE);
 }
 
 /// Adds a node that takes a picture once everything else is drawn, and keeps
