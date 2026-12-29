@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "beam-engine"
-version = "1.8.0"
+version = "1.9.0"
 description = "Python bindings for the beam game engine"
 license = "MIT"
 license-files = ["LICENSE"]
